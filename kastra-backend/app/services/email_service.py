@@ -7,6 +7,7 @@ from jose import JWTError, jwt
 
 from app.config import settings
 from app.services.sms_service import _format_phone, send_sms
+from app.utils.doc_links import public_invoice_url, public_quotation_url
 
 logger = logging.getLogger(__name__)
 
@@ -205,7 +206,7 @@ async def send_invoice_email(
     due_date: str | None = None,
     pdf_bytes: bytes | None = None,
 ) -> None:
-    pay_url = f"{settings.primary_frontend_url}/pay/{invoice_id}"
+    pay_url = public_invoice_url(invoice_id)
     due_line = f"<p><strong>Due:</strong> {due_date}</p>" if due_date else ""
     html = f"""
     <div style="font-family:sans-serif;max-width:520px">
@@ -233,7 +234,7 @@ async def send_quotation_email(
     business_name: str,
     expires_at: str | None = None,
 ) -> None:
-    portal_url = f"{settings.primary_frontend_url}/portal/q/{quotation_id}"
+    portal_url = public_quotation_url(quotation_id)
     exp_line = f"<p><strong>Valid until:</strong> {expires_at}</p>" if expires_at else ""
     html = f"""
     <div style="font-family:sans-serif;max-width:520px">
@@ -378,7 +379,7 @@ async def send_due_soon_reminder_email(
         <p style="font-size:13px;color:#6b7280;margin:0 0 20px">
           Please arrange payment before the due date to avoid any late fees.
         </p>
-        <a href="{settings.primary_frontend_url}/pay/{invoice_id}"
+        <a href="{public_invoice_url(invoice_id)}"
            style="display:inline-block;background:#16a34a;color:#fff;padding:10px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
           Pay Now — KSh {amount:,.2f}
         </a>
@@ -675,7 +676,7 @@ async def send_overdue_reminder_email(
           Please settle this invoice immediately to avoid further action.
           Contact us if you have already made payment or need to discuss a payment arrangement.
         </p>
-        <a href="{settings.primary_frontend_url}/pay/{invoice_id}"
+        <a href="{public_invoice_url(invoice_id)}"
            style="display:inline-block;background:#dc2626;color:#fff;padding:10px 22px;border-radius:8px;text-decoration:none;font-weight:600;font-size:14px">
           Pay Now — KSh {display_amount:,.2f}
         </a>

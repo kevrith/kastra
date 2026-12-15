@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
-from app.config import settings
 from app.database import get_db
 from app.dependencies import require_admin, require_permission
 from app.models.client import Client
@@ -32,6 +31,7 @@ from app.services.etims_service import submit_to_kra
 from app.services.mpesa_service import initiate_stk_push
 from app.services.pdf_service import generate_pdf
 from app.services.sms_service import sms_invoice_sent
+from app.utils.doc_links import public_invoice_url
 from app.utils.id_generator import next_id
 from app.utils.plan_limits import get_limits
 from app.utils.totals import calculate_totals
@@ -443,7 +443,7 @@ async def send_reminder(
         raise HTTPException(status_code=404, detail="Invoice not found")
 
     phone = inv.client.phone or ""
-    pay_link = f"{settings.primary_frontend_url}/pay/{invoice_id}"
+    pay_link = public_invoice_url(invoice_id)
     message = (
         f"Hello {inv.client.name}, this is a reminder that invoice *{invoice_id}* "
         f"for *KSh {inv.grand_total:,.2f}* is due.\n\n"

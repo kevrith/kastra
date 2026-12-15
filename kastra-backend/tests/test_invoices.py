@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from decimal import Decimal
+from urllib.parse import unquote
 
 from httpx import AsyncClient
 
@@ -163,6 +164,9 @@ async def test_send_reminder_returns_whatsapp_url(client: AsyncClient, auth_head
     message = resp.json()["message"]
     assert message.startswith("https://wa.me/")
     assert inv_id in message
+    from app.utils.doc_links import public_invoice_url
+
+    assert public_invoice_url(inv_id) in unquote(message)
 
 
 async def test_send_reminder_increments_counter(client: AsyncClient, auth_headers: dict, sample_client_id: str):
