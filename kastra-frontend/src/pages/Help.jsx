@@ -128,7 +128,7 @@ const sections = [
         title: "Download a quotation or invoice as a PDF",
         steps: [
           "Open the quotation or invoice and tap Download PDF. It saves straight to your phone or computer.",
-          "Your client can do the same from the link you send them.",
+          "Your client can do the same from the link you send them (older links have no PDF button, so resend the link).",
           "Print is still there if you want a paper copy.",
         ],
       },

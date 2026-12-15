@@ -143,7 +143,7 @@ const sections = [
         title: "Download a quotation or invoice as a PDF",
         steps: [
           "Open the quotation or invoice and click Download PDF.",
-          "Clients get the same button on their quotation and payment links.",
+          "Clients get the same button on the quotation and payment links you send them. Links you sent before this was added open normally but have no PDF button, so resend the link if a client needs the PDF.",
           "Print opens the preview for paper copies.",
         ],
       },
