@@ -250,3 +250,18 @@ async def test_public_invoice_pdf_unknown_id_404(client: AsyncClient):
 
     assert resp.status_code == 404
     assert resp.json()["detail"] == "Invoice not found"
+
+
+async def test_public_invoice_pdf_is_rate_limited(client: AsyncClient, monkeypatch):
+    """Rendering a PDF is expensive and this route needs no login."""
+    from app.utils.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    try:
+        codes = [(await client.get("/api/pay/INV-NOPE-0000/pdf")).status_code for _ in range(25)]
+    finally:
+        limiter.reset()
+
+    assert codes[0] == 404
+    assert 429 in codes

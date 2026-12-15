@@ -6,7 +6,7 @@ via a shareable link: /pay/{invoice_id}
 from datetime import datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import Response as RawResponse
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -19,6 +19,7 @@ from app.routers.invoices import _load_full as _invoice_load_full
 from app.schemas.invoice import InvoiceOut
 from app.schemas.organization import OrganizationOut
 from app.services.pdf_service import generate_pdf
+from app.utils.rate_limit import limiter
 from app.services.mpesa_service import initiate_stk_push
 
 router = APIRouter(prefix="/api/pay", tags=["pay"])
@@ -79,7 +80,8 @@ async def get_public_invoice(invoice_id: str, db: AsyncSession = Depends(get_db)
 
 
 @router.get("/{invoice_id}/pdf")
-async def download_public_invoice_pdf(invoice_id: str, db: AsyncSession = Depends(get_db)):
+@limiter.limit("20/minute;200/hour")
+async def download_public_invoice_pdf(request: Request, invoice_id: str, db: AsyncSession = Depends(get_db)):
     """PDF of an invoice for the customer. Gated like the pay page: knowing the id is enough."""
     result = await db.execute(
         select(Invoice)

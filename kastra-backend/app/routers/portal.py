@@ -24,6 +24,7 @@ from app.routers.quotations import _load_full as _quotation_load_full
 from app.schemas.organization import OrganizationOut
 from app.schemas.quotation import QuotationOut
 from app.services.pdf_service import generate_pdf
+from app.utils.rate_limit import limiter
 from app.utils.security import verify_password
 
 router = APIRouter(prefix="/api/portal", tags=["portal"])
@@ -249,7 +250,8 @@ async def get_public_quotation(quotation_id: str, db: AsyncSession = Depends(get
 
 
 @router.get("/q/{quotation_id}/pdf")
-async def download_public_quotation_pdf(quotation_id: str, db: AsyncSession = Depends(get_db)):
+@limiter.limit("20/minute;200/hour")
+async def download_public_quotation_pdf(request: Request, quotation_id: str, db: AsyncSession = Depends(get_db)):
     """PDF of a quotation for the client. Gated like the public page: knowing the id is enough."""
     result = await db.execute(
         select(Quotation)

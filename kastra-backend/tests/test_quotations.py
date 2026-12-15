@@ -707,3 +707,18 @@ async def test_quotation_pdf_renders_with_a_line_discount(
     resp = await client.get(f"/api/quotations/{qt['id']}/pdf", headers=auth_headers)
 
     _assert_is_pdf(resp, qt["id"])
+
+
+async def test_public_quotation_pdf_is_rate_limited(client: AsyncClient, monkeypatch):
+    """Rendering a PDF is expensive and this route needs no login."""
+    from app.utils.rate_limit import limiter
+
+    monkeypatch.setattr(limiter, "enabled", True)
+    limiter.reset()
+    try:
+        codes = [(await client.get("/api/portal/q/QT-NOPE-0000/pdf")).status_code for _ in range(25)]
+    finally:
+        limiter.reset()
+
+    assert codes[0] == 404
+    assert 429 in codes
