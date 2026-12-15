@@ -9,6 +9,8 @@ export const mpesaPay = (id, phone_number) =>
 export const sendReminder = (id) => api.post(`/api/invoices/${id}/remind`);
 export const submitEtims = (id) => api.post(`/api/invoices/${id}/etims-submit`, {});
 export const testEtimsConnection = () => api.post("/api/organization/etims-test");
+export const downloadInvoicePdf = (id) =>
+  api.get(`/api/invoices/${id}/pdf`, { responseType: "blob" });
 export const sendInvoiceEmail = (id) => api.post(`/api/invoices/${id}/email`);
 export const deleteInvoice = (id) => api.delete(`/api/invoices/${id}`);
 

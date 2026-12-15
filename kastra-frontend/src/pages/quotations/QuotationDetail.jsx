@@ -1,16 +1,17 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { publicOrigin } from "../../utils/publicUrl";
-import { getQuotation, updateQuotationStatus, convertToInvoice, emailQuotation, getQuotationNotes, addQuotationNote } from "../../api/quotations";
+import { getQuotation, updateQuotationStatus, convertToInvoice, emailQuotation, downloadQuotationPdf, getQuotationNotes, addQuotationNote } from "../../api/quotations";
 import { getInvoices } from "../../api/invoices";
 import { getOrganization } from "../../api/organization";
 import { createProject, listProjects } from "../../api/projects";
 import { ksh, money, date, phone, statusBadgeClass, normalizePhone } from "../../utils/formatters";
-import { ArrowLeft, Edit2, RefreshCw, MessageCircle, FileDown, Copy, Mail, Receipt, StickyNote, Send, Briefcase } from "lucide-react";
+import { ArrowLeft, Edit2, RefreshCw, MessageCircle, FileDown, Printer, Copy, Mail, Receipt, StickyNote, Send, Briefcase } from "lucide-react";
 import Spinner from "../../components/ui/Spinner";
 import Modal from "../../components/ui/Modal";
 import PDFPreviewModal from "../../components/ui/PDFPreviewModal";
 import QuotationDocument from "../../components/documents/QuotationDocument";
+import { usePdfDownload } from "../../hooks/usePdfDownload";
 
 export default function QuotationDetail() {
   const { id } = useParams();
@@ -20,6 +21,7 @@ export default function QuotationDetail() {
   const [loading, setLoading] = useState(true);
   const [showConvert, setShowConvert] = useState(false);
   const [showPDF, setShowPDF] = useState(false);
+  const pdf = usePdfDownload(() => downloadQuotationPdf(id), `${id}.pdf`);
   const [converting, setConverting] = useState(false);
   const [convertError, setConvertError] = useState("");
   const [lpoNumber, setLpoNumber] = useState("");
@@ -210,8 +212,11 @@ export default function QuotationDetail() {
               <Edit2 size={15} /> Edit
             </button>
           )}
+          <button className="btn-secondary" onClick={pdf.download} disabled={pdf.busy}>
+            <FileDown size={15} /> {pdf.busy ? "Generating…" : "Download PDF"}
+          </button>
           <button className="btn-secondary" onClick={() => setShowPDF(true)}>
-            <FileDown size={15} /> PDF
+            <Printer size={15} /> Print
           </button>
           {quotation.client?.email && (
             <button className="btn-secondary" onClick={async () => { try { await emailQuotation(id); setEmailSent(true); setTimeout(() => setEmailSent(false), 3000); } catch {} }} disabled={emailSent}>
@@ -241,6 +246,8 @@ export default function QuotationDetail() {
           )}
         </div>
       </div>
+
+      {pdf.error && <p className="text-sm text-red-600" role="alert">{pdf.error}</p>}
 
       {/* Status actions */}
       {nextStatuses.length > 0 && (

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { getInvoice, mpesaPay, sendReminder, submitEtims, sendInvoiceEmail, approveInvoice } from "../../api/invoices";
+import { getInvoice, downloadInvoicePdf, mpesaPay, sendReminder, submitEtims, sendInvoiceEmail, approveInvoice } from "../../api/invoices";
 import { useAuth } from "../../context/AuthContext";
 import { getOrganization } from "../../api/organization";
 import { getInvoicePayments, recordPayment, deletePayment } from "../../api/invoice_payments";
@@ -8,7 +8,7 @@ import { createInvoiceExpense, updateInvoiceExpense, deleteInvoiceExpense } from
 import { ksh, money, date, phone, normalizePhone } from "../../utils/formatters";
 import { publicOrigin } from "../../utils/publicUrl";
 import {
-  ArrowLeft, MessageCircle, Smartphone, CheckCircle, FileDown, ShieldCheck,
+  ArrowLeft, MessageCircle, Smartphone, CheckCircle, FileDown, Printer, ShieldCheck,
   Loader, Copy, Plus, Trash2, Mail, CreditCard, Link2, Bell, TrendingUp, TrendingDown, Receipt,
 } from "lucide-react";
 import Spinner from "../../components/ui/Spinner";
@@ -17,6 +17,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import PDFPreviewModal from "../../components/ui/PDFPreviewModal";
 import InvoiceDocument from "../../components/documents/InvoiceDocument";
 import { CreditNotesSection, DeliveryNotesSection } from "./InvoiceNotesSections";
+import { usePdfDownload } from "../../hooks/usePdfDownload";
 
 const JOB_EXPENSE_CATEGORIES = [
   { value: "materials", label: "Materials / Buying Price" },
@@ -528,6 +529,7 @@ export default function InvoiceDetail() {
   const [showPayment, setShowPayment] = useState(false);
   const [showMpesa, setShowMpesa] = useState(false);
   const [showPDF, setShowPDF] = useState(false);
+  const pdf = usePdfDownload(() => downloadInvoicePdf(id), `${id}.pdf`);
   const [showRequestPayment, setShowRequestPayment] = useState(false);
   const [reminderSent, setReminderSent] = useState(false);
   const [etimsLoading, setEtimsLoading] = useState(false);
@@ -637,8 +639,11 @@ export default function InvoiceDetail() {
           </p>
         </div>
         <div className="flex gap-2 flex-wrap justify-end">
+          <button className="btn-secondary" onClick={pdf.download} disabled={pdf.busy}>
+            <FileDown size={15} /> {pdf.busy ? "Generating…" : "Download PDF"}
+          </button>
           <button className="btn-secondary" onClick={() => setShowPDF(true)}>
-            <FileDown size={15} /> PDF
+            <Printer size={15} /> Print
           </button>
           {invoice.client?.email && (
             <button className="btn-secondary" onClick={handleSendEmail} disabled={emailSent}>
@@ -671,6 +676,8 @@ export default function InvoiceDetail() {
           )}
         </div>
       </div>
+
+      {pdf.error && <p className="text-sm text-red-600" role="alert">{pdf.error}</p>}
 
       {/* Partial payment progress */}
       {isPartial && paymentsData && (
