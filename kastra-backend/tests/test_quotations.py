@@ -686,9 +686,47 @@ async def test_public_quotation_pdf_needs_no_auth(
 ):
     qt = await _create_quotation(client, auth_headers, sample_client_id)
 
-    resp = await client.get(f"/api/portal/q/{qt['id']}/pdf")  # no headers
+    from app.utils.doc_links import public_pdf_code
+
+    code = public_pdf_code("quotation", qt["id"])
+    resp = await client.get(f"/api/portal/q/{qt['id']}/pdf", params={"t": code})  # no auth headers
 
     _assert_is_pdf(resp, qt["id"])
+
+
+async def test_public_quotation_pdf_without_code_is_404(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    qt = await _create_quotation(client, auth_headers, sample_client_id)
+
+    resp = await client.get(f"/api/portal/q/{qt['id']}/pdf")
+
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Quotation not found"
+
+
+async def test_public_quotation_pdf_with_wrong_or_overlong_code_is_404(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    qt = await _create_quotation(client, auth_headers, sample_client_id)
+
+    for bad in ("wrong", "", "A" * 5000):
+        resp = await client.get(f"/api/portal/q/{qt['id']}/pdf", params={"t": bad})
+        assert resp.status_code == 404, bad
+        assert resp.json()["detail"] == "Quotation not found"
+
+
+async def test_public_quotation_pdf_rejects_an_invoice_code_and_another_quotations_code(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    from app.utils.doc_links import public_pdf_code
+
+    first = await _create_quotation(client, auth_headers, sample_client_id)
+    second = await _create_quotation(client, auth_headers, sample_client_id)
+
+    for code in (public_pdf_code("invoice", first["id"]), public_pdf_code("quotation", second["id"])):
+        resp = await client.get(f"/api/portal/q/{first['id']}/pdf", params={"t": code})
+        assert resp.status_code == 404
 
 
 async def test_public_quotation_pdf_unknown_id_404(client: AsyncClient):

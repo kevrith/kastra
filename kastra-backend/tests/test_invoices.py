@@ -240,9 +240,45 @@ async def test_owner_invoice_pdf_downloads(client: AsyncClient, auth_headers: di
 async def test_public_invoice_pdf_needs_no_auth(client: AsyncClient, auth_headers: dict, sample_client_id: str):
     inv_id = await _setup_invoice(client, auth_headers, sample_client_id)
 
-    resp = await client.get(f"/api/pay/{inv_id}/pdf")  # no headers
+    from app.utils.doc_links import public_pdf_code
+
+    code = public_pdf_code("invoice", inv_id)
+    resp = await client.get(f"/api/pay/{inv_id}/pdf", params={"t": code})  # no auth headers
 
     _assert_is_pdf(resp, inv_id)
+
+
+async def test_public_invoice_pdf_without_code_is_404(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    inv_id = await _setup_invoice(client, auth_headers, sample_client_id)
+
+    resp = await client.get(f"/api/pay/{inv_id}/pdf")
+
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Invoice not found"
+
+
+async def test_public_invoice_pdf_with_wrong_or_overlong_code_is_404(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    inv_id = await _setup_invoice(client, auth_headers, sample_client_id)
+
+    for bad in ("wrong", "", "A" * 5000):
+        resp = await client.get(f"/api/pay/{inv_id}/pdf", params={"t": bad})
+        assert resp.status_code == 404, bad
+        assert resp.json()["detail"] == "Invoice not found"
+
+
+async def test_public_invoice_pdf_rejects_a_quotation_code_and_another_invoices_code(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    from app.utils.doc_links import public_pdf_code
+
+    first = await _setup_invoice(client, auth_headers, sample_client_id)
+    second = await _setup_invoice(client, auth_headers, sample_client_id)
+
+    for code in (public_pdf_code("quotation", first), public_pdf_code("invoice", second)):
+        resp = await client.get(f"/api/pay/{first}/pdf", params={"t": code})
+        assert resp.status_code == 404
 
 
 async def test_public_invoice_pdf_unknown_id_404(client: AsyncClient):

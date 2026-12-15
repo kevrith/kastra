@@ -24,6 +24,7 @@ from app.routers.quotations import _load_full as _quotation_load_full
 from app.schemas.organization import OrganizationOut
 from app.schemas.quotation import QuotationOut
 from app.services.pdf_service import generate_pdf
+from app.utils.doc_links import is_valid_public_pdf_code
 from app.utils.rate_limit import limiter
 from app.utils.security import verify_password
 
@@ -251,8 +252,13 @@ async def get_public_quotation(quotation_id: str, db: AsyncSession = Depends(get
 
 @router.get("/q/{quotation_id}/pdf")
 @limiter.limit("20/minute;200/hour")
-async def download_public_quotation_pdf(request: Request, quotation_id: str, db: AsyncSession = Depends(get_db)):
-    """PDF of a quotation for the client. Gated like the public page: knowing the id is enough."""
+async def download_public_quotation_pdf(
+    request: Request, quotation_id: str, t: str | None = None, db: AsyncSession = Depends(get_db)
+):
+    """PDF of a quotation for the client. Needs the secret code from the link (`t`); a missing or
+    wrong code looks exactly like an unknown quotation."""
+    if not is_valid_public_pdf_code("quotation", quotation_id, t):
+        raise HTTPException(status_code=404, detail="Quotation not found")
     result = await db.execute(
         select(Quotation)
         .where(Quotation.id == quotation_id)

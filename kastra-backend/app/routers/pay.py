@@ -19,6 +19,7 @@ from app.routers.invoices import _load_full as _invoice_load_full
 from app.schemas.invoice import InvoiceOut
 from app.schemas.organization import OrganizationOut
 from app.services.pdf_service import generate_pdf
+from app.utils.doc_links import is_valid_public_pdf_code
 from app.utils.rate_limit import limiter
 from app.services.mpesa_service import initiate_stk_push
 
@@ -81,8 +82,13 @@ async def get_public_invoice(invoice_id: str, db: AsyncSession = Depends(get_db)
 
 @router.get("/{invoice_id}/pdf")
 @limiter.limit("20/minute;200/hour")
-async def download_public_invoice_pdf(request: Request, invoice_id: str, db: AsyncSession = Depends(get_db)):
-    """PDF of an invoice for the customer. Gated like the pay page: knowing the id is enough."""
+async def download_public_invoice_pdf(
+    request: Request, invoice_id: str, t: str | None = None, db: AsyncSession = Depends(get_db)
+):
+    """PDF of an invoice for the customer. Needs the secret code from the link (`t`); a missing or
+    wrong code looks exactly like an unknown invoice."""
+    if not is_valid_public_pdf_code("invoice", invoice_id, t):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
     result = await db.execute(
         select(Invoice)
         .where(Invoice.id == invoice_id)
