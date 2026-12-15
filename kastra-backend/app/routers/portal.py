@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import Response as RawResponse
 from jose import JWTError, jwt
 from pydantic import BaseModel, computed_field
 from sqlalchemy import select
@@ -19,6 +20,10 @@ from app.models.client import Client
 from app.models.invoice import Invoice
 from app.models.quotation import Quotation
 from app.models.notification import Notification
+from app.routers.quotations import _load_full as _quotation_load_full
+from app.schemas.organization import OrganizationOut
+from app.schemas.quotation import QuotationOut
+from app.services.pdf_service import generate_pdf
 from app.utils.security import verify_password
 
 router = APIRouter(prefix="/api/portal", tags=["portal"])
@@ -240,6 +245,28 @@ async def get_public_quotation(quotation_id: str, db: AsyncSession = Depends(get
         created_at=qt.created_at,
         items=[PublicQuotationItemOut.model_validate(i) for i in qt.items],
         charges=[PublicQuotationChargeOut.model_validate(c) for c in qt.charges],
+    )
+
+
+@router.get("/q/{quotation_id}/pdf")
+async def download_public_quotation_pdf(quotation_id: str, db: AsyncSession = Depends(get_db)):
+    """PDF of a quotation for the client. Gated like the public page: knowing the id is enough."""
+    result = await db.execute(
+        select(Quotation)
+        .where(Quotation.id == quotation_id)
+        .options(*_quotation_load_full, selectinload(Quotation.organization))
+    )
+    qt = result.scalar_one_or_none()
+    if not qt:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    doc = QuotationOut.model_validate(qt).model_dump(mode="json")
+    org_data = OrganizationOut.model_validate(qt.organization).model_dump(mode="json")
+    pdf_bytes = await generate_pdf("quotation", doc, org_data)
+    return RawResponse(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{quotation_id}.pdf"'},
     )
 
 

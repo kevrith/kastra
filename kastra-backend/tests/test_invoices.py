@@ -216,3 +216,37 @@ async def test_requires_auth_list(client: AsyncClient):
 async def test_requires_auth_get(client: AsyncClient):
     resp = await client.get("/api/invoices/INV-2026-001")
     assert resp.status_code in (401, 403)
+
+
+# ---------------------------------------------------------------------------
+# PDF download
+# ---------------------------------------------------------------------------
+
+def _assert_is_pdf(resp, filename: str):
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.headers["content-disposition"] == f'attachment; filename="{filename}.pdf"'
+    assert resp.content.startswith(b"%PDF")
+
+
+async def test_owner_invoice_pdf_downloads(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    inv_id = await _setup_invoice(client, auth_headers, sample_client_id)
+
+    resp = await client.get(f"/api/invoices/{inv_id}/pdf", headers=auth_headers)
+
+    _assert_is_pdf(resp, inv_id)
+
+
+async def test_public_invoice_pdf_needs_no_auth(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    inv_id = await _setup_invoice(client, auth_headers, sample_client_id)
+
+    resp = await client.get(f"/api/pay/{inv_id}/pdf")  # no headers
+
+    _assert_is_pdf(resp, inv_id)
+
+
+async def test_public_invoice_pdf_unknown_id_404(client: AsyncClient):
+    resp = await client.get("/api/pay/INV-NOPE-0000/pdf")
+
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Invoice not found"

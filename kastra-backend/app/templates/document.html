@@ -171,7 +171,7 @@
   </div>
 
   <!-- Line items -->
-  {% set has_line_discounts = doc['items'] | selectattr('discount_pct', 'gt', 0) | list | length > 0 %}
+  {% set has_line_discounts = doc['items'] | map(attribute='discount_pct') | map('float') | select('gt', 0) | list | length > 0 %}
   <table>
     <thead>
       <tr>

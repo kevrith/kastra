@@ -7,6 +7,7 @@ from datetime import datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi.responses import Response as RawResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +15,10 @@ from sqlalchemy.orm import selectinload
 
 from app.database import get_db
 from app.models.invoice import Invoice
+from app.routers.invoices import _load_full as _invoice_load_full
+from app.schemas.invoice import InvoiceOut
+from app.schemas.organization import OrganizationOut
+from app.services.pdf_service import generate_pdf
 from app.services.mpesa_service import initiate_stk_push
 
 router = APIRouter(prefix="/api/pay", tags=["pay"])
@@ -70,6 +75,28 @@ async def get_public_invoice(invoice_id: str, db: AsyncSession = Depends(get_db)
         created_at=inv.created_at,
         mpesa_configured=is_kes and bool(org.mpesa_consumer_key and org.mpesa_shortcode and org.mpesa_passkey),
         paystack_configured=is_kes and bool(getattr(org, "paystack_secret_key", None)),
+    )
+
+
+@router.get("/{invoice_id}/pdf")
+async def download_public_invoice_pdf(invoice_id: str, db: AsyncSession = Depends(get_db)):
+    """PDF of an invoice for the customer. Gated like the pay page: knowing the id is enough."""
+    result = await db.execute(
+        select(Invoice)
+        .where(Invoice.id == invoice_id)
+        .options(*_invoice_load_full, selectinload(Invoice.organization))
+    )
+    inv = result.scalar_one_or_none()
+    if not inv:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Invoice not found")
+
+    doc = InvoiceOut.model_validate(inv).model_dump(mode="json")
+    org_data = OrganizationOut.model_validate(inv.organization).model_dump(mode="json")
+    pdf_bytes = await generate_pdf("invoice", doc, org_data)
+    return RawResponse(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{invoice_id}.pdf"'},
     )
 
 

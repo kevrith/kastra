@@ -658,3 +658,52 @@ async def test_reopen_is_audited(
     )).scalars().all()
     assert len(rows) == 1
     assert "expired" in rows[0].detail
+
+
+# ---------------------------------------------------------------------------
+# PDF download
+# ---------------------------------------------------------------------------
+
+def _assert_is_pdf(resp, filename: str):
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-type"] == "application/pdf"
+    assert resp.headers["content-disposition"] == f'attachment; filename="{filename}.pdf"'
+    assert resp.content.startswith(b"%PDF")
+
+
+async def test_owner_quotation_pdf_downloads(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    qt = await _create_quotation(client, auth_headers, sample_client_id)
+
+    resp = await client.get(f"/api/quotations/{qt['id']}/pdf", headers=auth_headers)
+
+    _assert_is_pdf(resp, qt["id"])
+
+
+async def test_public_quotation_pdf_needs_no_auth(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    qt = await _create_quotation(client, auth_headers, sample_client_id)
+
+    resp = await client.get(f"/api/portal/q/{qt['id']}/pdf")  # no headers
+
+    _assert_is_pdf(resp, qt["id"])
+
+
+async def test_public_quotation_pdf_unknown_id_404(client: AsyncClient):
+    resp = await client.get("/api/portal/q/QT-NOPE-0000/pdf")
+
+    assert resp.status_code == 404
+    assert resp.json()["detail"] == "Quotation not found"
+
+
+async def test_quotation_pdf_renders_with_a_line_discount(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    items = [{"description": "Logo", "quantity": "1", "unit_price": "10000.00", "discount_pct": "10"}]
+    qt = await _create_quotation(client, auth_headers, sample_client_id, items=items)
+
+    resp = await client.get(f"/api/quotations/{qt['id']}/pdf", headers=auth_headers)
+
+    _assert_is_pdf(resp, qt["id"])
