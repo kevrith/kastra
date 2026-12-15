@@ -8,6 +8,8 @@ export const updateQuotationStatus = (id, status) =>
   api.patch(`/api/quotations/${id}/status`, { status });
 export const convertToInvoice = (id, data = {}) =>
   api.post(`/api/quotations/${id}/convert`, data);
+export const reopenQuotation = (id, expires_at = null) =>
+  api.post(`/api/quotations/${id}/reopen`, expires_at ? { expires_at } : {});
 export const deleteQuotation = (id) => api.delete(`/api/quotations/${id}`);
 export const emailQuotation = (id) => api.post(`/api/quotations/${id}/email`);
 export const downloadQuotationPdf = (id) =>

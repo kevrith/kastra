@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { publicOrigin } from "../../utils/publicUrl";
-import { getQuotation, updateQuotationStatus, convertToInvoice, emailQuotation, downloadQuotationPdf, getQuotationNotes, addQuotationNote } from "../../api/quotations";
+import { getQuotation, updateQuotationStatus, convertToInvoice, emailQuotation, downloadQuotationPdf, reopenQuotation, getQuotationNotes, addQuotationNote } from "../../api/quotations";
 import { getInvoices } from "../../api/invoices";
 import { getOrganization } from "../../api/organization";
 import { createProject, listProjects } from "../../api/projects";
 import { ksh, money, date, phone, statusBadgeClass, normalizePhone } from "../../utils/formatters";
+import { canReopenQuotation, defaultReopenDate } from "../../utils/quotations";
 import { ArrowLeft, Edit2, RefreshCw, MessageCircle, FileDown, Printer, Copy, Mail, Receipt, StickyNote, Send, Briefcase } from "lucide-react";
 import Spinner from "../../components/ui/Spinner";
 import Modal from "../../components/ui/Modal";
@@ -21,6 +22,10 @@ export default function QuotationDetail() {
   const [loading, setLoading] = useState(true);
   const [showConvert, setShowConvert] = useState(false);
   const [showPDF, setShowPDF] = useState(false);
+  const [showReopen, setShowReopen] = useState(false);
+  const [reopenDate, setReopenDate] = useState("");
+  const [reopening, setReopening] = useState(false);
+  const [reopenError, setReopenError] = useState("");
   const pdf = usePdfDownload(() => downloadQuotationPdf(id), `${id}.pdf`);
   const [converting, setConverting] = useState(false);
   const [convertError, setConvertError] = useState("");
@@ -95,6 +100,27 @@ export default function QuotationDetail() {
     }, 15000);
     return () => clearInterval(interval);
   }, [id, quotation?.status]);
+
+  const openReopen = () => {
+    setReopenDate(defaultReopenDate(org.quotation_validity_days));
+    setReopenError("");
+    setShowReopen(true);
+  };
+
+  const handleReopen = async () => {
+    setReopening(true);
+    setReopenError("");
+    try {
+      // Valid through the end of the chosen day.
+      await reopenQuotation(id, new Date(`${reopenDate}T23:59:59`).toISOString());
+      setShowReopen(false);
+      load();
+    } catch (err) {
+      setReopenError(err.response?.data?.detail ?? "Could not reopen the quotation");
+    } finally {
+      setReopening(false);
+    }
+  };
 
   const handleStatusChange = async (status) => {
     await updateQuotationStatus(id, status);
@@ -177,7 +203,7 @@ export default function QuotationDetail() {
   const fmt = (amt) => money(amt, quotation.currency);
   const canEdit = ["draft", "pending", "declined"].includes(quotation.status);
   const canConvert = quotation.status === "accepted";
-  const nextStatuses = { draft: ["pending"], pending: ["accepted", "declined"], accepted: [], declined: ["pending"] }[quotation.status] ?? [];
+  const nextStatuses = { draft: ["pending"], pending: ["accepted", "declined"], accepted: [] }[quotation.status] ?? [];
 
   return (
     <div className="p-4 md:p-6 max-w-3xl mx-auto space-y-5">
@@ -229,6 +255,11 @@ export default function QuotationDetail() {
           <button className="btn-secondary" onClick={handleWhatsApp}>
             <MessageCircle size={15} /> WhatsApp
           </button>
+          {canReopenQuotation(quotation) && (
+            <button className="btn-primary" onClick={openReopen}>
+              <RefreshCw size={15} /> Reopen
+            </button>
+          )}
           {canConvert && !existingProject && (
             <button className="btn-secondary" onClick={() => { setShowProjectModal(true); setProjectError(""); }}>
               <Briefcase size={15} /> Convert to Project
@@ -450,6 +481,34 @@ export default function QuotationDetail() {
       >
         <QuotationDocument quotation={quotation} org={org} />
       </PDFPreviewModal>
+
+      {/* Reopen Modal */}
+      <Modal open={showReopen} onClose={() => setShowReopen(false)} title="Reopen quotation" size="sm">
+        <div className="space-y-4">
+          <p className="text-sm text-gray-500">
+            This puts {quotation.id} back to <strong>pending</strong> so the client can accept it. You can edit the prices before
+            you re-send it.
+          </p>
+          <div>
+            <label className="label" htmlFor="reopen-date">Valid until</label>
+            <input
+              id="reopen-date"
+              type="date"
+              className="input"
+              value={reopenDate}
+              min={new Date().toISOString().slice(0, 10)}
+              onChange={(e) => setReopenDate(e.target.value)}
+            />
+          </div>
+          {reopenError && <p className="text-sm text-red-600" role="alert">{reopenError}</p>}
+          <div className="flex gap-2 justify-end">
+            <button className="btn-secondary" onClick={() => setShowReopen(false)}>Cancel</button>
+            <button className="btn-primary" onClick={handleReopen} disabled={reopening || !reopenDate}>
+              {reopening ? "Reopening…" : "Reopen"}
+            </button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Convert to Project Modal */}
       <Modal
