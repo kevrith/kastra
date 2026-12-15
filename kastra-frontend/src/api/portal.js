@@ -10,8 +10,9 @@ export const verifyPortalPin = (token, pin) =>
   portalApi.post(`/api/portal/c/${token}/verify`, { pin });
 
 export const getPublicQuotation = (id) => portalApi.get(`/api/portal/q/${id}`);
-export const getPublicQuotationPdf = (id) =>
-  portalApi.get(`/api/portal/q/${id}/pdf`, { responseType: "blob" });
+// A plain URL, not a blob: the server names the file after the quotation (Content-Disposition), which
+// survives in-app browsers (WhatsApp etc.) that ignore a blob's download name.
+export const publicQuotationPdfUrl = (id) => `${baseURL}/api/portal/q/${id}/pdf`;
 export const respondToQuotation = (id, action, decline_reason = "") =>
   portalApi.post(`/api/portal/q/${id}/respond`, { action, decline_reason: decline_reason || null });
 

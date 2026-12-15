@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
-import { getPublicQuotation, getPublicQuotationPdf, respondToQuotation } from "../../api/portal";
-import { usePdfDownload } from "../../hooks/usePdfDownload";
+import { getPublicQuotation, publicQuotationPdfUrl, respondToQuotation } from "../../api/portal";
 import { CheckCircle, XCircle, Loader, AlertCircle, Phone, Mail, ArrowLeft, FileDown } from "lucide-react";
 
 function ksh(val) {
@@ -32,7 +31,6 @@ export default function PublicQuotation() {
   const [error, setError] = useState("");
   const [showDeclineForm, setShowDeclineForm] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
-  const pdf = usePdfDownload(() => getPublicQuotationPdf(quotationId), `${quotationId}.pdf`);
 
   useEffect(() => {
     getPublicQuotation(quotationId)
@@ -122,14 +120,13 @@ export default function PublicQuotation() {
           )}
 
           <div className="mt-4">
-            <button
-              onClick={pdf.download}
-              disabled={pdf.busy}
-              className="inline-flex items-center gap-2 text-sm font-medium text-green-700 hover:text-green-900 disabled:opacity-60"
+            <a
+              href={publicQuotationPdfUrl(quotationId)}
+              download={`${quotationId}.pdf`}
+              className="inline-flex items-center gap-2 text-sm font-medium text-green-700 hover:text-green-900"
             >
-              <FileDown size={16} /> {pdf.busy ? "Generating…" : "Download PDF"}
-            </button>
-            {pdf.error && <p className="text-sm text-red-600 mt-1" role="alert">{pdf.error}</p>}
+              <FileDown size={16} /> Download PDF
+            </a>
           </div>
 
           <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-3 text-sm">

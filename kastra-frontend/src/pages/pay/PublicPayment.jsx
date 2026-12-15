@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams, Link, useNavigate } from "react-router-dom";
-import { getPublicInvoice, getPublicInvoicePdf, publicMpesaPay } from "../../api/pay";
-import { usePdfDownload } from "../../hooks/usePdfDownload";
+import { getPublicInvoice, publicInvoicePdfUrl, publicMpesaPay } from "../../api/pay";
 import { initializePaystack } from "../../api/portal";
 import { Smartphone, CheckCircle, Loader, AlertCircle, CreditCard, ArrowLeft, FileDown } from "lucide-react";
 
@@ -36,7 +35,6 @@ export default function PublicPayment() {
   const [cardError, setCardError] = useState("");
 
   const pollRef = useRef(null);
-  const pdf = usePdfDownload(() => getPublicInvoicePdf(invoiceId), `${invoiceId}.pdf`);
 
   useEffect(() => {
     if (invoice?.client_email) setCardEmail(invoice.client_email);
@@ -144,14 +142,13 @@ export default function PublicPayment() {
           </p>
           <h1 className="text-2xl font-bold text-gray-900 font-mono">{invoice.id}</h1>
           <p className="text-sm text-gray-400 mt-1">Tax Invoice</p>
-          <button
-            onClick={pdf.download}
-            disabled={pdf.busy}
-            className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-green-700 hover:text-green-900 disabled:opacity-60"
+          <a
+            href={publicInvoicePdfUrl(invoiceId)}
+            download={`${invoiceId}.pdf`}
+            className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-green-700 hover:text-green-900"
           >
-            <FileDown size={15} /> {pdf.busy ? "Generating…" : "Download PDF"}
-          </button>
-          {pdf.error && <p className="text-sm text-red-600 mt-1" role="alert">{pdf.error}</p>}
+            <FileDown size={15} /> Download PDF
+          </a>
 
           <div className="mt-4 py-4 border-t border-gray-100">
             {isPartialRequest ? (

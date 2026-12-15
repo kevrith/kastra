@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { screen } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { renderWithRouter } from "../../test/utils";
 import PublicQuotation from "./PublicQuotation";
@@ -8,12 +7,10 @@ import PublicQuotation from "./PublicQuotation";
 vi.mock("../../api/portal", () => ({
   getPublicQuotation: vi.fn(),
   respondToQuotation: vi.fn(),
-  getPublicQuotationPdf: vi.fn(),
+  publicQuotationPdfUrl: (id) => `https://api.test/api/portal/q/${id}/pdf`,
 }));
-vi.mock("../../utils/downloadBlob", () => ({ downloadBlob: vi.fn() }));
 
-import { getPublicQuotation, getPublicQuotationPdf } from "../../api/portal";
-import { downloadBlob } from "../../utils/downloadBlob";
+import { getPublicQuotation } from "../../api/portal";
 
 const quotation = (over = {}) => ({
   id: "QT-2026-001",
@@ -62,16 +59,13 @@ describe("PublicQuotation", () => {
     expect(screen.queryByRole("button", { name: /accept/i })).not.toBeInTheDocument();
   });
 
-  it("downloads the PDF for the client", async () => {
+  it("links the client straight to the server PDF so the file is named after the quotation number", async () => {
     getPublicQuotation.mockResolvedValue({ data: quotation() });
-    const blob = new Blob(["%PDF"]);
-    getPublicQuotationPdf.mockResolvedValue({ data: blob });
 
     renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /download pdf/i }));
 
-    await waitFor(() => expect(downloadBlob).toHaveBeenCalledWith(blob, "QT-2026-001.pdf"));
-    expect(getPublicQuotationPdf).toHaveBeenCalledWith("QT-2026-001");
+    const link = await screen.findByRole("link", { name: /download pdf/i });
+    expect(link).toHaveAttribute("href", "https://api.test/api/portal/q/QT-2026-001/pdf");
   });
 
   it("offers the PDF even when the quotation can no longer be accepted", async () => {
@@ -79,16 +73,6 @@ describe("PublicQuotation", () => {
 
     renderPage();
 
-    expect(await screen.findByRole("button", { name: /download pdf/i })).toBeInTheDocument();
-  });
-
-  it("shows an error when the PDF cannot be fetched", async () => {
-    getPublicQuotation.mockResolvedValue({ data: quotation() });
-    getPublicQuotationPdf.mockRejectedValue(new Error("500"));
-
-    renderPage();
-    await userEvent.click(await screen.findByRole("button", { name: /download pdf/i }));
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(/could not download the pdf/i);
+    expect(await screen.findByRole("link", { name: /download pdf/i })).toBeInTheDocument();
   });
 });

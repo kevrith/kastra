@@ -16,7 +16,7 @@ const features = [
   {
     icon: FileText,
     title: "Quotations & Proposals",
-    desc: "Send branded quotations clients can approve online. Convert to invoice with one click.",
+    desc: "Send branded quotations clients can approve online. Convert to invoice with one click. Client says yes after the quotation expired? Reopen it with a new date. Download any quotation or invoice as a PDF on your phone, and clients can too.",
   },
   {
     icon: ShieldCheck,

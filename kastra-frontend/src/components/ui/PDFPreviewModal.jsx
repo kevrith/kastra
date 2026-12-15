@@ -1,6 +1,19 @@
+import { useEffect, useRef } from "react";
 import { X, Printer, Download } from "lucide-react";
+import { printWithTitle } from "../../utils/printWithTitle";
 
-export default function PDFPreviewModal({ open, onClose, title, children }) {
+/** `filename` is what the saved PDF should be called (e.g. the invoice number). */
+export default function PDFPreviewModal({ open, onClose, title, filename, children }) {
+  const restoreTitle = useRef(null);
+
+  // Closing the preview (or leaving the page) must never leave the swapped title behind.
+  useEffect(() => () => restoreTitle.current?.(), []);
+
+  const handlePrint = () => {
+    if (filename) restoreTitle.current = printWithTitle(filename);
+    else window.print();
+  };
+
   if (!open) return null;
 
   return (
@@ -47,7 +60,7 @@ export default function PDFPreviewModal({ open, onClose, title, children }) {
             </div>
             <div className="flex items-center gap-2">
               <button
-                onClick={() => window.print()}
+                onClick={handlePrint}
                 className="inline-flex items-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-lg hover:bg-green-700 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
               >
                 <Printer size={15} />

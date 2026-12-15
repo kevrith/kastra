@@ -916,7 +916,7 @@ export default function InvoiceDetail() {
       <ProfitabilityCard invoice={invoice} />
 
       {/* PDF Preview */}
-      <PDFPreviewModal open={showPDF} onClose={() => setShowPDF(false)} title={`${invoice.id} — Tax Invoice`} >
+      <PDFPreviewModal open={showPDF} onClose={() => setShowPDF(false)} title={`${invoice.id} — Tax Invoice`} filename={invoice.id}>
         <InvoiceDocument invoice={invoice} org={org} />
       </PDFPreviewModal>
 

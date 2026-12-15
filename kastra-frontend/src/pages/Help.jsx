@@ -116,6 +116,22 @@ const sections = [
           "Drag a card to move it between stages.",
         ],
       },
+      {
+        title: "A client accepts after the quotation expired",
+        steps: [
+          "Open the expired (or declined) quotation and click Reopen.",
+          "Pick a new Valid until date and confirm. The quotation goes back to Pending.",
+          "Edit the prices first if they have changed, then let the client accept it, or mark it Accepted yourself.",
+        ],
+      },
+      {
+        title: "Download a quotation or invoice as a PDF",
+        steps: [
+          "Open the quotation or invoice and tap Download PDF. It saves straight to your phone or computer.",
+          "Your client can do the same from the link you send them.",
+          "Print is still there if you want a paper copy.",
+        ],
+      },
     ],
   },
   {

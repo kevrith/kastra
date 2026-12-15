@@ -131,6 +131,23 @@ const sections = [
         ],
       },
       {
+        title: "Reopen an expired or declined quotation",
+        steps: [
+          "Open the quotation and click Reopen.",
+          "Choose a new Valid until date (it defaults to your quotation validity setting, 30 days unless you changed it).",
+          "The quotation returns to Pending. Edit prices if needed, then the client can accept it from their link, or you can mark it Accepted.",
+          "Each reopen is recorded in the Audit Log.",
+        ],
+      },
+      {
+        title: "Download a quotation or invoice as a PDF",
+        steps: [
+          "Open the quotation or invoice and click Download PDF.",
+          "Clients get the same button on their quotation and payment links.",
+          "Print opens the preview for paper copies.",
+        ],
+      },
+      {
         title: "Convert a quotation to an invoice",
         steps: [
           "Open an accepted quotation.",

@@ -478,6 +478,7 @@ export default function QuotationDetail() {
         open={showPDF}
         onClose={() => setShowPDF(false)}
         title={`${quotation.id} — Quotation`}
+        filename={quotation.id}
       >
         <QuotationDocument quotation={quotation} org={org} />
       </PDFPreviewModal>
