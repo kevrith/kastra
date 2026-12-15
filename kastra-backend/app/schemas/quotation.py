@@ -145,6 +145,10 @@ class QuotationStatusUpdate(BaseModel):
         return v
 
 
+class QuotationReopen(BaseModel):
+    expires_at: datetime | None = None
+
+
 class QuotationOut(BaseModel):
     id: str
     client_id: uuid.UUID | None

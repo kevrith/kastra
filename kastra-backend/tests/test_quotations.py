@@ -466,3 +466,195 @@ async def test_list_quotations_rejects_a_malformed_date(
 ):
     resp = await client.get("/api/quotations?from_date=whenever", headers=auth_headers)
     assert resp.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Reopen
+# ---------------------------------------------------------------------------
+
+def _iso(delta_days: int) -> str:
+    from datetime import datetime, timedelta, timezone
+
+    return (datetime.now(timezone.utc) + timedelta(days=delta_days)).isoformat()
+
+
+async def _past_expiry_quotation(client, auth_headers, client_id, status="pending"):
+    """A quotation whose expiry date has already passed."""
+    resp = await client.post(
+        "/api/quotations",
+        json={
+            "client_id": client_id,
+            "items": _ITEMS_SIMPLE,
+            "status": status,
+            "expires_at": _iso(-3),
+        },
+        headers=auth_headers,
+    )
+    assert resp.status_code == 201, resp.text
+    return resp.json()["data"]
+
+
+async def _expired_quotation(client, auth_headers, client_id):
+    """What the nightly job leaves behind: status 'expired', date in the past."""
+    qt = await _past_expiry_quotation(client, auth_headers, client_id)
+    resp = await client.patch(
+        f"/api/quotations/{qt['id']}/status", json={"status": "expired"}, headers=auth_headers
+    )
+    assert resp.status_code == 200, resp.text
+    return resp.json()["data"]
+
+
+async def test_reopen_expired_sets_pending_with_future_expiry(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    from datetime import datetime, timedelta, timezone
+
+    qt = await _expired_quotation(client, auth_headers, sample_client_id)
+
+    resp = await client.post(f"/api/quotations/{qt['id']}/reopen", headers=auth_headers)
+
+    assert resp.status_code == 200, resp.text
+    data = resp.json()["data"]
+    assert data["status"] == "pending"
+    assert data["is_expired"] is False
+    days_left = (datetime.fromisoformat(data["expires_at"]) - datetime.now(timezone.utc)) / timedelta(days=1)
+    assert 29 <= days_left <= 31  # org default validity is 30 days
+
+
+async def test_reopen_declined_clears_reason(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    resp = await client.post(
+        "/api/quotations",
+        json={"client_id": sample_client_id, "items": _ITEMS_SIMPLE, "status": "pending"},
+        headers=auth_headers,
+    )
+    qt_id = resp.json()["data"]["id"]
+    declined = await client.post(
+        f"/api/portal/q/{qt_id}/respond", json={"action": "decline", "decline_reason": "Too expensive"}
+    )
+    assert declined.status_code == 200, declined.text
+    before = await client.get(f"/api/quotations/{qt_id}", headers=auth_headers)
+    assert before.json()["data"]["decline_reason"] == "Too expensive"
+
+    resp = await client.post(f"/api/quotations/{qt_id}/reopen", headers=auth_headers)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["status"] == "pending"
+    assert resp.json()["data"]["decline_reason"] is None
+
+
+async def test_reopen_with_explicit_expiry(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    from datetime import datetime
+
+    qt = await _expired_quotation(client, auth_headers, sample_client_id)
+    wanted = _iso(5)
+
+    resp = await client.post(
+        f"/api/quotations/{qt['id']}/reopen", json={"expires_at": wanted}, headers=auth_headers
+    )
+
+    assert resp.status_code == 200, resp.text
+    got = datetime.fromisoformat(resp.json()["data"]["expires_at"])
+    assert got.date() == datetime.fromisoformat(wanted).date()
+
+
+async def test_reopen_past_expiry_rejected(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    qt = await _expired_quotation(client, auth_headers, sample_client_id)
+
+    resp = await client.post(
+        f"/api/quotations/{qt['id']}/reopen", json={"expires_at": _iso(-1)}, headers=auth_headers
+    )
+
+    assert resp.status_code == 400
+    after = await client.get(f"/api/quotations/{qt['id']}", headers=auth_headers)
+    assert after.json()["data"]["status"] == "expired"
+
+
+async def test_reopen_accepted_rejected(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    qt = await _create_quotation(client, auth_headers, sample_client_id)
+    await _accept_quotation(client, auth_headers, qt["id"])
+
+    resp = await client.post(f"/api/quotations/{qt['id']}/reopen", headers=auth_headers)
+
+    assert resp.status_code == 400
+    after = await client.get(f"/api/quotations/{qt['id']}", headers=auth_headers)
+    assert after.json()["data"]["status"] == "accepted"
+
+
+async def test_reopen_pending_not_yet_expired_rejected(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    resp = await client.post(
+        "/api/quotations",
+        json={"client_id": sample_client_id, "items": _ITEMS_SIMPLE, "status": "pending", "expires_at": _iso(10)},
+        headers=auth_headers,
+    )
+    qt_id = resp.json()["data"]["id"]
+
+    resp = await client.post(f"/api/quotations/{qt_id}/reopen", headers=auth_headers)
+
+    assert resp.status_code == 400
+
+
+async def test_reopen_pending_past_expiry_allowed(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    """Past its date but the nightly job hasn't flipped it yet."""
+    qt = await _past_expiry_quotation(client, auth_headers, sample_client_id)
+    assert qt["is_expired"] is True
+
+    resp = await client.post(f"/api/quotations/{qt['id']}/reopen", headers=auth_headers)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["is_expired"] is False
+
+
+async def test_reopen_other_org_404(
+    client: AsyncClient, auth_headers: dict, other_org_headers: dict, sample_client_id: str
+):
+    qt = await _expired_quotation(client, auth_headers, sample_client_id)
+
+    resp = await client.post(f"/api/quotations/{qt['id']}/reopen", headers=other_org_headers)
+
+    assert resp.status_code == 404
+    # untouched by the other org's attempt, and still reopenable by its owner
+    assert (await client.get(f"/api/quotations/{qt['id']}", headers=auth_headers)).json()["data"]["status"] == "expired"
+    assert (await client.post(f"/api/quotations/{qt['id']}/reopen", headers=auth_headers)).status_code == 200
+
+
+async def test_reopened_quotation_can_be_accepted_and_converted(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    qt = await _expired_quotation(client, auth_headers, sample_client_id)
+    reopened = await client.post(f"/api/quotations/{qt['id']}/reopen", headers=auth_headers)
+    assert reopened.status_code == 200, reopened.text
+    await _accept_quotation(client, auth_headers, qt["id"])
+
+    resp = await client.post(f"/api/quotations/{qt['id']}/convert", json={}, headers=auth_headers)
+
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["converted_to_invoice"] is True
+
+
+async def test_reopen_is_audited(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    from sqlalchemy import select
+
+    from app.models.audit_log import AuditLog
+
+    qt = await _expired_quotation(client, auth_headers, sample_client_id)
+    await client.post(f"/api/quotations/{qt['id']}/reopen", headers=auth_headers)
+
+    rows = (await db_session.execute(
+        select(AuditLog).where(AuditLog.resource_id == qt["id"], AuditLog.detail.ilike("%reopened%"))
+    )).scalars().all()
+    assert len(rows) == 1
+    assert "expired" in rows[0].detail

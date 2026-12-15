@@ -24,7 +24,7 @@ from app.models.quotation_note import QuotationNote
 from app.models.user import User
 from app.schemas.common import MessageResponse, Meta, PaginatedResponse, Response
 from app.schemas.organization import OrganizationOut
-from app.schemas.quotation import ConvertRequest, QuotationCreate, QuotationListOut, QuotationNoteOut, QuotationOut, QuotationStatusUpdate, QuotationUpdate
+from app.schemas.quotation import ConvertRequest, QuotationCreate, QuotationListOut, QuotationNoteOut, QuotationOut, QuotationReopen, QuotationStatusUpdate, QuotationUpdate
 from app.services.audit_service import log_for_user
 from app.services.email_service import send_quotation_email
 from app.services.pdf_service import generate_pdf
@@ -352,6 +352,70 @@ async def update_status(
         db, current_user, action="update", resource_type="quotation",
         resource_id=qt.id,
         detail=f"Quotation {qt.id} status changed from {was_status} to {qt.status}.",
+        request=request,
+    )
+    return Response(data=qt)
+
+
+@router.post("/{quotation_id}/reopen", response_model=Response[QuotationOut])
+async def reopen_quotation(
+    quotation_id: str,
+    request: Request,
+    payload: QuotationReopen | None = None,
+    db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(require_permission("can_edit_quotations")),
+):
+    """Put an expired or declined quotation back to pending with a fresh expiry.
+
+    Also covers a pending quotation that is past its date but not yet flipped to
+    'expired' by the nightly job, so there is no dead window before it runs.
+    """
+    result = await db.execute(
+        select(Quotation).where(
+            Quotation.id == quotation_id,
+            Quotation.organization_id == current_user.organization_id,
+        ).options(*_load_full)
+    )
+    qt = result.scalar_one_or_none()
+    if not qt:
+        raise HTTPException(status_code=404, detail="Quotation not found")
+
+    now = datetime.now(timezone.utc)
+    lapsed_pending = qt.status == "pending" and qt.expires_at is not None and qt.expires_at < now
+    if qt.status not in ("expired", "declined") and not lapsed_pending:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Only expired or declined quotations can be reopened (this one is '{qt.status}')",
+        )
+
+    new_expiry = payload.expires_at if payload else None
+    if new_expiry is not None:
+        if new_expiry.tzinfo is None:
+            new_expiry = new_expiry.replace(tzinfo=timezone.utc)
+        if new_expiry <= now:
+            raise HTTPException(status_code=400, detail="The new expiry date must be in the future")
+    else:
+        org = (await db.execute(
+            select(Organization).where(Organization.id == current_user.organization_id)
+        )).scalar_one_or_none()
+        new_expiry = now + timedelta(days=(org.quotation_validity_days if org else None) or 30)
+
+    was_status = qt.status
+    was_expiry = qt.expires_at
+    qt.status = "pending"
+    qt.expires_at = new_expiry
+    qt.decline_reason = None
+    await db.flush()
+    await db.refresh(qt)
+    await log_for_user(
+        db, current_user, action="update", resource_type="quotation",
+        resource_id=qt.id,
+        detail=(
+            f"Quotation {qt.id} reopened (was {was_status}, expiry "
+            f"{was_expiry:%Y-%m-%d} → {new_expiry:%Y-%m-%d})."
+            if was_expiry else
+            f"Quotation {qt.id} reopened (was {was_status}, new expiry {new_expiry:%Y-%m-%d})."
+        ),
         request=request,
     )
     return Response(data=qt)
