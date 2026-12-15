@@ -10,6 +10,8 @@ export const verifyPortalPin = (token, pin) =>
   portalApi.post(`/api/portal/c/${token}/verify`, { pin });
 
 export const getPublicQuotation = (id) => portalApi.get(`/api/portal/q/${id}`);
+export const getPublicQuotationPdf = (id) =>
+  portalApi.get(`/api/portal/q/${id}/pdf`, { responseType: "blob" });
 export const respondToQuotation = (id, action, decline_reason = "") =>
   portalApi.post(`/api/portal/q/${id}/respond`, { action, decline_reason: decline_reason || null });
 

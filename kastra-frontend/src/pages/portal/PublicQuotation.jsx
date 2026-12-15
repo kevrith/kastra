@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
-import { getPublicQuotation, respondToQuotation } from "../../api/portal";
-import { CheckCircle, XCircle, Loader, AlertCircle, Phone, Mail, ArrowLeft } from "lucide-react";
+import { getPublicQuotation, getPublicQuotationPdf, respondToQuotation } from "../../api/portal";
+import { usePdfDownload } from "../../hooks/usePdfDownload";
+import { CheckCircle, XCircle, Loader, AlertCircle, Phone, Mail, ArrowLeft, FileDown } from "lucide-react";
 
 function ksh(val) {
   return `KSh ${Number(val).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -16,6 +17,7 @@ const STATUS_LABELS = {
   pending: { label: "Pending Review", cls: "bg-amber-100 text-amber-700" },
   accepted: { label: "Accepted", cls: "bg-green-100 text-green-700" },
   declined: { label: "Declined", cls: "bg-red-100 text-red-700" },
+  expired: { label: "Expired", cls: "bg-orange-100 text-orange-700" },
 };
 
 export default function PublicQuotation() {
@@ -30,6 +32,7 @@ export default function PublicQuotation() {
   const [error, setError] = useState("");
   const [showDeclineForm, setShowDeclineForm] = useState(false);
   const [declineReason, setDeclineReason] = useState("");
+  const pdf = usePdfDownload(() => getPublicQuotationPdf(quotationId), `${quotationId}.pdf`);
 
   useEffect(() => {
     getPublicQuotation(quotationId)
@@ -70,7 +73,8 @@ export default function PublicQuotation() {
     );
 
   const st = STATUS_LABELS[quotation.status] ?? STATUS_LABELS.draft;
-  const canRespond = ["draft", "pending"].includes(quotation.status) && !quotation.is_expired && !done;
+  const expired = quotation.status === "expired" || quotation.is_expired;
+  const canRespond = ["draft", "pending"].includes(quotation.status) && !expired && !done;
 
   return (
     <div className="min-h-screen bg-gray-50 py-10 px-4">
@@ -97,7 +101,7 @@ export default function PublicQuotation() {
               <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${st.cls}`}>
                 {st.label}
               </span>
-              {quotation.is_expired && (
+              {quotation.is_expired && quotation.status !== "expired" && (
                 <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-orange-100 text-orange-700">
                   Expired
                 </span>
@@ -106,10 +110,27 @@ export default function PublicQuotation() {
           </div>
 
           {quotation.expires_at && (
-            <p className={`text-sm mt-3 ${quotation.is_expired ? "text-orange-600 font-medium" : "text-gray-400"}`}>
-              {quotation.is_expired ? "Expired on " : "Valid until "}{fmtDate(quotation.expires_at)}
+            <p className={`text-sm mt-3 ${expired ? "text-orange-600 font-medium" : "text-gray-400"}`}>
+              {expired ? "Expired on " : "Valid until "}{fmtDate(quotation.expires_at)}
             </p>
           )}
+
+          {expired && (
+            <p className="text-sm text-orange-700 bg-orange-50 rounded-lg px-3 py-2 mt-3">
+              This quotation has expired. Please contact {quotation.business_name} to have it reopened.
+            </p>
+          )}
+
+          <div className="mt-4">
+            <button
+              onClick={pdf.download}
+              disabled={pdf.busy}
+              className="inline-flex items-center gap-2 text-sm font-medium text-green-700 hover:text-green-900 disabled:opacity-60"
+            >
+              <FileDown size={16} /> {pdf.busy ? "Generating…" : "Download PDF"}
+            </button>
+            {pdf.error && <p className="text-sm text-red-600 mt-1" role="alert">{pdf.error}</p>}
+          </div>
 
           <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-3 text-sm">
             <div>
