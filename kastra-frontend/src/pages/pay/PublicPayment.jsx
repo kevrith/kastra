@@ -17,6 +17,7 @@ export default function PublicPayment() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const backUrl = searchParams.get("back");
+  const code = searchParams.get("t");
 
   // Requested partial amount from the payment link (set by business owner)
   const requestedAmount = searchParams.get("amount") ? parseFloat(searchParams.get("amount")) : null;
@@ -142,13 +143,15 @@ export default function PublicPayment() {
           </p>
           <h1 className="text-2xl font-bold text-gray-900 font-mono">{invoice.id}</h1>
           <p className="text-sm text-gray-400 mt-1">Tax Invoice</p>
-          <a
-            href={publicInvoicePdfUrl(invoiceId)}
-            download={`${invoiceId}.pdf`}
-            className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-green-700 hover:text-green-900"
-          >
-            <FileDown size={15} /> Download PDF
-          </a>
+          {code && (
+            <a
+              href={publicInvoicePdfUrl(invoiceId, code)}
+              download={`${invoiceId}.pdf`}
+              className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-green-700 hover:text-green-900"
+            >
+              <FileDown size={15} /> Download PDF
+            </a>
+          )}
 
           <div className="mt-4 py-4 border-t border-gray-100">
             {isPartialRequest ? (

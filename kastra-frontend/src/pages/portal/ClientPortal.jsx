@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { getClientPortal, verifyPortalPin } from "../../api/portal";
 import { Loader, AlertCircle, FileText, Receipt, CreditCard, Lock } from "lucide-react";
+import { withCode } from "../../utils/publicLinks";
 
 function ksh(val) {
   return `KSh ${Number(val).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -203,7 +204,7 @@ export default function ClientPortal() {
             {portal.invoices.length === 0 ? (
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-sm text-gray-400">No invoices yet.</div>
             ) : portal.invoices.map((inv) => (
-              <Link key={inv.id} to={`/pay/${inv.id}?back=/portal/c/${token}`}
+              <Link key={inv.id} to={withCode(`/pay/${inv.id}?back=/portal/c/${token}`, inv.public_token)}
                 className="block bg-white rounded-2xl shadow-sm border border-gray-100 p-4 hover:border-green-300 transition-colors">
                 <div className="flex items-center justify-between gap-3">
                   <div>
@@ -235,7 +236,7 @@ export default function ClientPortal() {
             {portal.quotations.length === 0 ? (
               <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-sm text-gray-400">No quotations yet.</div>
             ) : portal.quotations.map((qt) => (
-              <Link key={qt.id} to={`/portal/q/${qt.id}?back=/portal/c/${token}`}
+              <Link key={qt.id} to={withCode(`/portal/q/${qt.id}?back=/portal/c/${token}`, qt.public_token)}
                 className="block bg-white rounded-2xl shadow-sm border border-gray-100 p-4 hover:border-green-300 transition-colors">
                 <div className="flex items-center justify-between gap-3">
                   <div>

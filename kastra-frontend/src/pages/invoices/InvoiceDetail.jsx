@@ -7,6 +7,7 @@ import { getInvoicePayments, recordPayment, deletePayment } from "../../api/invo
 import { createInvoiceExpense, updateInvoiceExpense, deleteInvoiceExpense } from "../../api/expenses";
 import { ksh, money, date, phone, normalizePhone } from "../../utils/formatters";
 import { publicOrigin } from "../../utils/publicUrl";
+import { withCode } from "../../utils/publicLinks";
 import {
   ArrowLeft, MessageCircle, Smartphone, CheckCircle, FileDown, Printer, ShieldCheck,
   Loader, Copy, Plus, Trash2, Mail, CreditCard, Link2, Bell, TrendingUp, TrendingDown, Receipt,
@@ -419,7 +420,7 @@ function RequestPaymentForm({ invoice, paymentsData, onClose }) {
   const isValid = amountNum > 0 && amountNum <= balance + 0.01;
 
   const link = isValid
-    ? `${publicOrigin()}/pay/${invoice.id}${isPartial ? `?amount=${amountNum.toFixed(2)}` : ""}`
+    ? withCode(`${publicOrigin()}/pay/${invoice.id}${isPartial ? `?amount=${amountNum.toFixed(2)}` : ""}`, invoice.public_token)
     : null;
 
   const handleCopy = () => {

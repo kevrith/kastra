@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { publicOrigin } from "../../utils/publicUrl";
+import { withCode } from "../../utils/publicLinks";
 import { getQuotation, updateQuotationStatus, convertToInvoice, emailQuotation, downloadQuotationPdf, reopenQuotation, getQuotationNotes, addQuotationNote } from "../../api/quotations";
 import { getInvoices } from "../../api/invoices";
 import { getOrganization } from "../../api/organization";
@@ -154,7 +155,7 @@ export default function QuotationDetail() {
 
   const handleWhatsApp = () => {
     if (!quotation) return;
-    const portalLink = `${publicOrigin()}/portal/q/${id}`;
+    const portalLink = withCode(`${publicOrigin()}/portal/q/${id}`, quotation.public_token);
     const msg = [
       `Hello ${quotation.client.name},`,
       ``,
@@ -170,7 +171,7 @@ export default function QuotationDetail() {
   };
 
   const handleCopyLink = () => {
-    const link = `${publicOrigin()}/portal/q/${id}`;
+    const link = withCode(`${publicOrigin()}/portal/q/${id}`, quotation.public_token);
     navigator.clipboard.writeText(link).then(() => {
       setLinkCopied(true);
       setTimeout(() => setLinkCopied(false), 2000);

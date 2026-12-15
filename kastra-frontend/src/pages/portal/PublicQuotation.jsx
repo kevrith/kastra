@@ -23,6 +23,7 @@ export default function PublicQuotation() {
   const { quotationId } = useParams();
   const [searchParams] = useSearchParams();
   const backUrl = searchParams.get("back");
+  const code = searchParams.get("t");
   const [quotation, setQuotation] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
@@ -120,13 +121,15 @@ export default function PublicQuotation() {
           )}
 
           <div className="mt-4">
-            <a
-              href={publicQuotationPdfUrl(quotationId)}
-              download={`${quotationId}.pdf`}
-              className="inline-flex items-center gap-2 text-sm font-medium text-green-700 hover:text-green-900"
-            >
-              <FileDown size={16} /> Download PDF
-            </a>
+            {code && (
+              <a
+                href={publicQuotationPdfUrl(quotationId, code)}
+                download={`${quotationId}.pdf`}
+                className="inline-flex items-center gap-2 text-sm font-medium text-green-700 hover:text-green-900"
+              >
+                <FileDown size={16} /> Download PDF
+              </a>
+            )}
           </div>
 
           <div className="mt-4 pt-4 border-t border-gray-100 grid grid-cols-2 gap-3 text-sm">

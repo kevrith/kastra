@@ -7,7 +7,7 @@ import PublicQuotation from "./PublicQuotation";
 vi.mock("../../api/portal", () => ({
   getPublicQuotation: vi.fn(),
   respondToQuotation: vi.fn(),
-  publicQuotationPdfUrl: (id) => `https://api.test/api/portal/q/${id}/pdf`,
+  publicQuotationPdfUrl: (id, code) => `https://api.test/api/portal/q/${id}/pdf?t=${code}`,
 }));
 
 import { getPublicQuotation } from "../../api/portal";
@@ -36,10 +36,10 @@ const quotation = (over = {}) => ({
   ...over,
 });
 
-function renderPage() {
+function renderPage(query = "?t=abc123") {
   return renderWithRouter(
     <Routes><Route path="/portal/q/:quotationId" element={<PublicQuotation />} /></Routes>,
-    { route: "/portal/q/QT-2026-001" },
+    { route: `/portal/q/QT-2026-001${query}` },
   );
 }
 
@@ -65,7 +65,7 @@ describe("PublicQuotation", () => {
     renderPage();
 
     const link = await screen.findByRole("link", { name: /download pdf/i });
-    expect(link).toHaveAttribute("href", "https://api.test/api/portal/q/QT-2026-001/pdf");
+    expect(link).toHaveAttribute("href", "https://api.test/api/portal/q/QT-2026-001/pdf?t=abc123");
   });
 
   it("offers the PDF even when the quotation can no longer be accepted", async () => {
@@ -74,5 +74,14 @@ describe("PublicQuotation", () => {
     renderPage();
 
     expect(await screen.findByRole("link", { name: /download pdf/i })).toBeInTheDocument();
+  });
+
+  it("offers no PDF link on an older link that has no secret code, but the page still works", async () => {
+    getPublicQuotation.mockResolvedValue({ data: quotation() });
+
+    renderPage("");
+
+    expect(await screen.findByRole("button", { name: /accept quotation/i })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /download pdf/i })).not.toBeInTheDocument();
   });
 });
