@@ -5,6 +5,7 @@ from decimal import Decimal
 from pydantic import BaseModel, computed_field, field_validator
 
 from app.schemas.client import ClientOut
+from app.utils.doc_links import public_pdf_code
 
 
 class QuotationChargeCreate(BaseModel):
@@ -151,6 +152,13 @@ class QuotationReopen(BaseModel):
 
 class QuotationOut(BaseModel):
     id: str
+
+    @computed_field
+    @property
+    def public_token(self) -> str:
+        """Secret code for this quotation's public links (see app/utils/doc_links.py)."""
+        return public_pdf_code("quotation", self.id)
+
     client_id: uuid.UUID | None
     client: ClientOut | None
     created_by: uuid.UUID

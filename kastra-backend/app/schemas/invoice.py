@@ -5,6 +5,7 @@ from decimal import Decimal
 from pydantic import BaseModel, computed_field, field_validator
 
 from app.schemas.client import ClientOut
+from app.utils.doc_links import public_pdf_code
 
 
 class InvoiceExpenseOut(BaseModel):
@@ -124,6 +125,13 @@ class EtimsSubmitRequest(BaseModel):
 
 class InvoiceOut(BaseModel):
     id: str
+
+    @computed_field
+    @property
+    def public_token(self) -> str:
+        """Secret code for this invoice's public links (see app/utils/doc_links.py)."""
+        return public_pdf_code("invoice", self.id)
+
     quotation_id: str | None
     lpo_number: str | None
     client_id: uuid.UUID

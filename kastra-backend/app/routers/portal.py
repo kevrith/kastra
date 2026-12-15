@@ -27,6 +27,7 @@ from app.services.pdf_service import generate_pdf
 from app.utils.doc_links import is_valid_public_pdf_code
 from app.utils.rate_limit import limiter
 from app.utils.security import verify_password
+from app.utils.doc_links import public_pdf_code
 
 router = APIRouter(prefix="/api/portal", tags=["portal"])
 
@@ -55,6 +56,13 @@ def _extract_bearer(request: Request) -> str | None:
 
 class PortalInvoiceOut(BaseModel):
     id: str
+
+    @computed_field
+    @property
+    def public_token(self) -> str:
+        """Secret code for this invoice's public links (see app/utils/doc_links.py)."""
+        return public_pdf_code("invoice", self.id)
+
     grand_total: Decimal
     payment_status: str
     due_date: datetime | None
@@ -74,6 +82,13 @@ class PortalInvoiceOut(BaseModel):
 
 class PortalQuotationOut(BaseModel):
     id: str
+
+    @computed_field
+    @property
+    def public_token(self) -> str:
+        """Secret code for this quotation's public links (see app/utils/doc_links.py)."""
+        return public_pdf_code("quotation", self.id)
+
     grand_total: Decimal
     status: str
     expires_at: datetime | None
