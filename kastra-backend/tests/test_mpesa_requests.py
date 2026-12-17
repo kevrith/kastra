@@ -166,3 +166,46 @@ async def test_owner_prompt_asks_for_the_balance_not_the_full_total(
 
     assert resp.status_code == 200, resp.text
     assert mock.await_args.kwargs["amount"] == int(total - 1000)
+
+
+async def test_under_one_shilling_left_counts_as_paid(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    """M-Pesa cannot take cents, so a leftover under KSh 1 settles the invoice."""
+    inv_id = await _invoice(client, auth_headers, sample_client_id)
+    await _give_org_mpesa(db_session)
+    total = float((await _status(client, auth_headers, inv_id))["grand_total"])
+    await _public_push(client, inv_id, "ws_CO_CENTS")
+
+    await client.post("/api/mpesa/callback", json=_callback("ws_CO_CENTS", total - 0.5, receipt="RCPC"))
+
+    assert (await _stored(db_session, inv_id)).payment_status == "paid"
+
+
+async def test_one_shilling_or_more_left_stays_partial(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    inv_id = await _invoice(client, auth_headers, sample_client_id)
+    await _give_org_mpesa(db_session)
+    total = float((await _status(client, auth_headers, inv_id))["grand_total"])
+    await _public_push(client, inv_id, "ws_CO_ONE")
+
+    await client.post("/api/mpesa/callback", json=_callback("ws_CO_ONE", total - 1, receipt="RCPD"))
+
+    assert (await _stored(db_session, inv_id)).payment_status == "partial"
+
+
+async def test_pay_page_will_not_prompt_for_under_one_shilling(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    inv_id = await _invoice(client, auth_headers, sample_client_id)
+    await _give_org_mpesa(db_session)
+    total = float((await _status(client, auth_headers, inv_id))["grand_total"])
+    await _public_push(client, inv_id, "ws_CO_LEFT")
+    await client.post("/api/mpesa/callback", json=_callback("ws_CO_LEFT", total - 0.5, receipt="RCPE"))
+
+    with patch("app.routers.pay.initiate_stk_push", new=AsyncMock(return_value="ws_CO_X")) as stk:
+        resp = await client.post(f"/api/pay/{inv_id}/mpesa", json={"phone_number": "254700000001"})
+
+    assert resp.status_code == 400
+    stk.assert_not_awaited()

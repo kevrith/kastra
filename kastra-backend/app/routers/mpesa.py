@@ -150,7 +150,8 @@ async def mpesa_callback(request: Request, db: AsyncSession = Depends(get_db)):
         invoice.amount_paid = new_total_paid
         invoice.payment_method = "mpesa"
 
-        if new_total_paid >= float(invoice.grand_total) - 0.01:
+        # M-Pesa only takes whole shillings, so a leftover under KSh 1 can never be collected: it settles the invoice.
+        if new_total_paid >= float(invoice.grand_total) - 0.99:
             invoice.payment_status = "paid"
         else:
             invoice.payment_status = "partial"

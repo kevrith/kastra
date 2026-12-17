@@ -148,6 +148,8 @@ async def public_mpesa_pay(
         raise HTTPException(status_code=400, detail="M-Pesa payments are not configured for this business.")
 
     balance_due = float(inv.grand_total) - float(inv.amount_paid or 0) - float(inv.amount_credited or 0)
+    if balance_due < 1:
+        raise HTTPException(status_code=400, detail="Nothing left to collect on this invoice")
     charge = payload.amount if payload.amount else balance_due
 
     if charge <= 0 or charge > balance_due + 0.01:
