@@ -49,7 +49,12 @@ class PublicMpesaRequest(BaseModel):
 
 
 @router.get("/{invoice_id}", response_model=PublicInvoiceOut)
-async def get_public_invoice(invoice_id: str, db: AsyncSession = Depends(get_db)):
+# The page polls every few seconds while it waits for an M-Pesa payment, so this is generous.
+@limiter.limit("60/minute")
+async def get_public_invoice(
+    request: Request, invoice_id: str, t: str | None = None, db: AsyncSession = Depends(get_db)
+):
+    """Public invoice summary. The client's email is only included for a link that carries the secret code."""
     result = await db.execute(
         select(Invoice)
         .where(Invoice.id == invoice_id)
@@ -68,7 +73,7 @@ async def get_public_invoice(invoice_id: str, db: AsyncSession = Depends(get_db)
         id=inv.id,
         business_name=org.name,
         client_name=inv.client.name,
-        client_email=inv.client.email,
+        client_email=inv.client.email if is_valid_public_pdf_code("invoice", inv.id, t) else None,
         currency=inv.currency,
         grand_total=inv.grand_total,
         amount_paid=amount_paid,
@@ -110,7 +115,9 @@ async def download_public_invoice_pdf(
 
 
 @router.post("/{invoice_id}/mpesa")
+@limiter.limit("5/minute;20/hour")
 async def public_mpesa_pay(
+    request: Request,
     invoice_id: str,
     payload: PublicMpesaRequest,
     db: AsyncSession = Depends(get_db),

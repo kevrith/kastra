@@ -26,6 +26,7 @@ from app.models.notification import Notification
 from app.services.audit_service import log_action
 from app.services.email_service import send_payment_received_email, send_receipt_email, send_plan_activated_email
 from app.utils.plan_limits import PLAN_PRICES_KES
+from app.utils.rate_limit import limiter
 from app.services.payment_events import publish as publish_payment_event
 from app.services.pdf_service import generate_pdf
 from app.services.sms_service import sms_payment_received
@@ -165,7 +166,8 @@ def _fire_post_payment(invoice: Invoice, paid_amount: float, reference: str) -> 
 
 
 @router.post("/initialize")
-async def initialize_payment(payload: PaystackInitRequest, db: AsyncSession = Depends(get_db)):
+@limiter.limit("10/minute;30/hour")
+async def initialize_payment(request: Request, payload: PaystackInitRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(
         select(Invoice).where(Invoice.id == payload.invoice_id).options(selectinload(Invoice.organization))
     )
