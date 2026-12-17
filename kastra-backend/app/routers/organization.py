@@ -9,6 +9,8 @@ from app.models.user import User
 from app.schemas.common import Response
 from app.schemas.organization import OrganizationOut, OrganizationUpdate
 from app.services.etims_service import test_connection
+from app.services.pdf_service import DOCUMENT_TEMPLATES
+from app.utils.plan_limits import PLANS, template_min_plan
 
 router = APIRouter(prefix="/api/organization", tags=["organization"])
 
@@ -40,7 +42,21 @@ async def update_organization(
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
-    for field, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    chosen = changes.get("document_template")
+    # Re-saving the template already in use is always fine (the settings form sends it every time, and
+    # a business keeps a template its plan used to include). Only a new choice is checked against the plan.
+    if chosen is not None and chosen != org.document_template:
+        if chosen not in DOCUMENT_TEMPLATES:
+            raise HTTPException(status_code=422, detail="Unknown document template")
+        if chosen not in PLANS.get(org.plan, PLANS["free"])["templates"]:
+            need = (template_min_plan(chosen) or "business").capitalize()
+            raise HTTPException(
+                status_code=403,
+                detail=f"The {chosen.capitalize()} template is available on the {need} plan and above.",
+            )
+
+    for field, value in changes.items():
         setattr(org, field, value)
 
     await db.flush()

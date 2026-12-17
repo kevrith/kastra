@@ -157,3 +157,14 @@ VALID_PLANS = list(PLANS.keys())
 
 def get_limits(plan: str) -> PlanLimits:
     return PLANS.get(plan, PLANS["free"])
+
+
+_PLAN_ORDER = ("free", "starter", "business", "premium")
+
+
+def template_min_plan(template_id: str) -> str | None:
+    """The lowest plan whose `templates` include this document template (None if no plan has it)."""
+    for plan in _PLAN_ORDER:
+        if template_id in PLANS[plan]["templates"]:
+            return plan
+    return None
