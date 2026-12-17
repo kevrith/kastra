@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams, Link } from "react-router-dom";
 import { getPublicQuotation, publicQuotationPdfUrl, respondToQuotation } from "../../api/portal";
-import { CheckCircle, XCircle, Loader, AlertCircle, Phone, Mail, ArrowLeft, FileDown } from "lucide-react";
+import { CheckCircle, XCircle, Loader, AlertCircle, Phone, Mail, ArrowLeft } from "lucide-react";
+import DownloadPdfLink from "../../components/ui/DownloadPdfLink";
 
 function ksh(val) {
   return `KSh ${Number(val).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -122,13 +123,12 @@ export default function PublicQuotation() {
 
           <div className="mt-4">
             {code && (
-              <a
+              <DownloadPdfLink
                 href={publicQuotationPdfUrl(quotationId, code)}
-                download={`${quotationId}.pdf`}
+                filename={`${quotationId}.pdf`}
+                iconSize={16}
                 className="inline-flex items-center gap-2 text-sm font-medium text-green-700 hover:text-green-900"
-              >
-                <FileDown size={16} /> Download PDF
-              </a>
+              />
             )}
           </div>
 

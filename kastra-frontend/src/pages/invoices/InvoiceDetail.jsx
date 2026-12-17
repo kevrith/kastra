@@ -649,7 +649,7 @@ export default function InvoiceDetail() {
         </div>
         <div className="flex gap-2 flex-wrap justify-end">
           <button className="btn-secondary" onClick={pdf.download} disabled={pdf.busy}>
-            <FileDown size={15} /> {pdf.busy ? "Generating…" : "Download PDF"}
+            {pdf.busy ? <Loader size={15} className="animate-spin" /> : <FileDown size={15} />} {pdf.busy ? "Generating…" : "Download PDF"}
           </button>
           <button className="btn-secondary" onClick={() => setShowPDF(true)}>
             <Printer size={15} /> Print

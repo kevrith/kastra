@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams, Link, useNavigate } from "react-router-dom";
 import { getPublicInvoice, publicInvoicePdfUrl, publicMpesaPay } from "../../api/pay";
 import { initializePaystack } from "../../api/portal";
-import { Smartphone, CheckCircle, Loader, AlertCircle, CreditCard, ArrowLeft, FileDown } from "lucide-react";
+import { Smartphone, CheckCircle, Loader, AlertCircle, CreditCard, ArrowLeft } from "lucide-react";
+import DownloadPdfLink from "../../components/ui/DownloadPdfLink";
 
 function ksh(val) {
   return `KSh ${Number(val).toLocaleString("en-KE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -146,13 +147,11 @@ export default function PublicPayment() {
           <h1 className="text-2xl font-bold text-gray-900 font-mono">{invoice.id}</h1>
           <p className="text-sm text-gray-400 mt-1">Tax Invoice</p>
           {code && (
-            <a
+            <DownloadPdfLink
               href={publicInvoicePdfUrl(invoiceId, code)}
-              download={`${invoiceId}.pdf`}
+              filename={`${invoiceId}.pdf`}
               className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-green-700 hover:text-green-900"
-            >
-              <FileDown size={15} /> Download PDF
-            </a>
+            />
           )}
 
           <div className="mt-4 py-4 border-t border-gray-100">

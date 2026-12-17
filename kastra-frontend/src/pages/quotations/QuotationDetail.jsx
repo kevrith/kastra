@@ -8,7 +8,7 @@ import { getOrganization } from "../../api/organization";
 import { createProject, listProjects } from "../../api/projects";
 import { ksh, money, date, phone, statusBadgeClass, normalizePhone } from "../../utils/formatters";
 import { canReopenQuotation, defaultReopenDate } from "../../utils/quotations";
-import { ArrowLeft, Edit2, RefreshCw, MessageCircle, FileDown, Printer, Copy, Mail, Receipt, StickyNote, Send, Briefcase } from "lucide-react";
+import { ArrowLeft, Edit2, RefreshCw, MessageCircle, FileDown, Loader, Printer, Copy, Mail, Receipt, StickyNote, Send, Briefcase } from "lucide-react";
 import Spinner from "../../components/ui/Spinner";
 import Modal from "../../components/ui/Modal";
 import PDFPreviewModal from "../../components/ui/PDFPreviewModal";
@@ -256,7 +256,7 @@ export default function QuotationDetail() {
             </button>
           )}
           <button className="btn-secondary" onClick={pdf.download} disabled={pdf.busy}>
-            <FileDown size={15} /> {pdf.busy ? "Generating…" : "Download PDF"}
+            {pdf.busy ? <Loader size={15} className="animate-spin" /> : <FileDown size={15} />} {pdf.busy ? "Generating…" : "Download PDF"}
           </button>
           <button className="btn-secondary" onClick={() => setShowPDF(true)}>
             <Printer size={15} /> Print
