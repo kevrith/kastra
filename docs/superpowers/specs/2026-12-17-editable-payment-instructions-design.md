@@ -98,8 +98,8 @@ the screen cannot disagree.
   Alembic migration; nothing is backfilled.
 - Organization update and read schemas, invoice create and read schemas, and the
   document-render context carry the new fields.
-- Length limit on the invoice text and the organization text (*builder's call:* 1,000
-  characters each).
+- Length limit on the invoice text and the organization text (*builder's call:* 500 characters for the organization's extra text, 100 per structured
+  field, and 1,500 for an invoice's text, which must hold the largest default an organization can compose, about 1,200).
 - Only users who can already edit organization settings can change the default.
 
 ## Open calls (mine, Kelvin can overrule)
