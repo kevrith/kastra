@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { useAdminManifest } from "../../hooks/useAdminManifest";
 import {
   superadminLogin, superadminStats, superadminRevenue, superadminPayments,
   superadminTrials, superadminAuditLog, superadminOrgs, superadminOrgDetail,
@@ -155,6 +156,7 @@ function fmtDateTime(s) { return s ? new Date(s).toLocaleString("en-KE", { day: 
 
 // ── Main Component ─────────────────────────────────────────────────────────────
 export default function SuperAdmin() {
+  useAdminManifest();
   const [token, setToken] = useState(() => sessionStorage.getItem("sa_token") || "");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
