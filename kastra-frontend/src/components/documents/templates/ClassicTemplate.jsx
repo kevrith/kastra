@@ -1,5 +1,6 @@
 import QRCode from "react-qr-code";
 import { ksh, date, phone } from "../../../utils/formatters";
+import { resolvePaymentInstructions } from "../../../utils/paymentInstructions";
 
 const KRA_VERIFY_URL = "https://etims.kra.go.ke/etims-portal/searchDetails/";
 
@@ -72,6 +73,7 @@ export default function ClassicTemplate({ org, doc, type }) {
   const isInvoice = type === "invoice";
   const isPaid = isInvoice && doc.payment_status === "paid";
   const isPartial = isInvoice && doc.payment_status === "partial";
+  const customInstructions = isInvoice ? resolvePaymentInstructions(doc) : null;
 
   const statusColor = isInvoice
     ? (
@@ -259,11 +261,10 @@ export default function ClassicTemplate({ org, doc, type }) {
       {isInvoice && !isPaid && (
         <div style={{ background: "#f9fafb", border: "1px solid #e5e7eb", borderRadius: 8, padding: "14px 16px", marginBottom: 20 }}>
           <div style={{ fontSize: 10, fontWeight: 700, color: "#9ca3af", textTransform: "uppercase", letterSpacing: 1, marginBottom: 6 }}>Payment Instructions</div>
-          <div style={{ color: "#4b5563", fontSize: 12 }}>
-            {isPartial
+          <div style={{ color: "#4b5563", fontSize: 12, whiteSpace: "pre-line" }}>
+            {customInstructions ?? (isPartial
               ? <>Balance of <strong style={{ color: "#b91c1c" }}>{ksh(doc.balance_due)}</strong> remaining. Pay via M-Pesa, Bank Transfer, or Cash. Reference: <strong style={{ fontFamily: "monospace" }}>{doc.id}</strong></>
-              : <>Pay via M-Pesa, Bank Transfer, or Cash. Use reference: <strong style={{ fontFamily: "monospace" }}>{doc.id}</strong></>
-            }
+              : <>Pay via M-Pesa, Bank Transfer, or Cash. Use reference: <strong style={{ fontFamily: "monospace" }}>{doc.id}</strong></>)}
           </div>
         </div>
       )}
