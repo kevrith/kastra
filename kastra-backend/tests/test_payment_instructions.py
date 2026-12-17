@@ -70,3 +70,76 @@ def test_normalize_strips_and_blanks_become_none():
     assert normalize("  ") is None
     assert normalize(None) is None
     assert normalize(" a ") == "a"
+
+
+# ── PDF rendering ────────────────────────────────────────────────────────────
+
+import re  # noqa: E402
+
+from app.services.pdf_service import render_html  # noqa: E402
+
+_ITEMS = [{"description": "Consulting", "quantity": "10", "unit_price": "5000.00"}]
+
+
+async def _doc_and_org(client, headers, client_id, **invoice_extra):
+    created = await client.post(
+        "/api/invoices", json={"client_id": client_id, "items": _ITEMS, **invoice_extra}, headers=headers
+    )
+    assert created.status_code == 201, created.text
+    doc = (await client.get(f"/api/invoices/{created.json()['data']['id']}", headers=headers)).json()["data"]
+    org = (await client.get("/api/organization", headers=headers)).json()["data"]
+    return doc, org
+
+
+def _instructions_block(html: str) -> str:
+    m = re.search(r"Payment Instructions</div>(.*?)</div>", html, re.S)
+    assert m, "no payment instructions block rendered"
+    return m.group(1)
+
+
+async def test_pdf_shows_stored_text_with_placeholders_filled(client, auth_headers, sample_client_id):
+    doc, org = await _doc_and_org(
+        client, auth_headers, sample_client_id, payment_instructions="Till 98765\nRef {reference}"
+    )
+    block = _instructions_block(render_html("invoice", doc, org))
+    assert f"Till 98765\nRef {doc['id']}" in block
+    assert "{reference}" not in block
+
+
+async def test_pdf_escapes_html_in_stored_text(client, auth_headers, sample_client_id):
+    doc, org = await _doc_and_org(
+        client, auth_headers, sample_client_id, payment_instructions="<script>alert(1)</script> & co"
+    )
+    html = render_html("invoice", doc, org)
+    assert "<script>alert(1)</script>" not in html
+    assert "&lt;script&gt;alert(1)&lt;/script&gt; &amp; co" in _instructions_block(html)
+
+
+async def test_pdf_balance_placeholder_uses_the_current_balance(client, auth_headers, sample_client_id):
+    doc, org = await _doc_and_org(
+        client, auth_headers, sample_client_id, payment_instructions="Owing {balance}"
+    )
+    doc["payment_status"] = "partial"
+    doc["amount_paid"] = str(float(doc["grand_total"]) - 1234.5)
+    assert "Owing KSh 1,234.50" in _instructions_block(render_html("invoice", doc, org))
+
+
+async def test_pdf_without_stored_text_keeps_the_builtin_wording(client, auth_headers, sample_client_id):
+    doc, org = await _doc_and_org(client, auth_headers, sample_client_id)
+    assert doc["payment_instructions"] is None
+    unpaid = _instructions_block(render_html("invoice", doc, org))
+    assert "Pay via M-Pesa, Bank Transfer, or Cash. Use reference:" in unpaid
+    assert doc["id"] in unpaid
+
+    doc["payment_status"] = "partial"
+    doc["amount_paid"] = "1000"
+    partial = _instructions_block(render_html("invoice", doc, org))
+    assert "remaining." in partial and "Pay via M-Pesa, Bank Transfer, or Cash. Reference:" in partial
+
+
+async def test_pdf_paid_invoice_has_no_instructions_block(client, auth_headers, sample_client_id):
+    doc, org = await _doc_and_org(
+        client, auth_headers, sample_client_id, payment_instructions="Till 98765"
+    )
+    doc["payment_status"] = "paid"
+    assert "Payment Instructions" not in render_html("invoice", doc, org)

@@ -13,6 +13,8 @@ import qrcode.image.svg
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 from weasyprint import HTML
 
+from app.utils.payment_instructions import fill as fill_payment_text, normalize as normalize_payment_text
+
 _TEMPLATES_DIR = Path(__file__).parent.parent / "templates"
 _KRA_VERIFY_URL = "https://etims.kra.go.ke/etims-portal/searchDetails/"
 
@@ -116,6 +118,13 @@ def _build_context(doc_type: str, doc: dict, org: dict) -> dict:
 
     currency = (doc.get("currency") or "KES").upper()
 
+    # Stored text with {reference}/{balance} filled in now, so a part-paid invoice shows its current
+    # balance. None means the invoice has no text of its own and the template keeps the built-in wording.
+    stored = normalize_payment_text(doc.get("payment_instructions"))
+    payment_instructions_text = (
+        fill_payment_text(stored, str(doc.get("id", "")), _money_filter(balance_due, currency)) if stored else None
+    )
+
     return {
         "doc_type": doc_type,
         "doc": doc,
@@ -124,6 +133,7 @@ def _build_context(doc_type: str, doc: dict, org: dict) -> dict:
         "status_label": status_label,
         "status_color": status_color,
         "balance_due": balance_due,
+        "payment_instructions_text": payment_instructions_text,
         "paid_pct": paid_pct,
         "qr_svg": qr_svg,
         "currency": currency,

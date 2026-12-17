@@ -266,6 +266,9 @@
   {% if doc_type == "invoice" and doc.payment_status != "paid" %}
   <div class="block">
     <div class="block-label">Payment Instructions</div>
+    {% if payment_instructions_text %}
+    <p style="font-size:12px;white-space:pre-line">{{ payment_instructions_text }}</p>
+    {% else %}
     <p style="font-size:12px">
       {% if doc.payment_status == "partial" %}
         Balance of <strong style="color:#b91c1c">{{ balance_due | money(currency) }}</strong> remaining.
@@ -274,6 +277,7 @@
         Pay via M-Pesa, Bank Transfer, or Cash. Use reference: <strong style="font-family:monospace">{{ doc.id }}</strong>
       {% endif %}
     </p>
+    {% endif %}
   </div>
   {% endif %}
 
