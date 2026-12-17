@@ -257,6 +257,7 @@ async def send_receipt_email(
     amount_paid: float,
     business_name: str,
     receipt_ref: str | None = None,
+    pdf_bytes: bytes | None = None,
 ) -> None:
     ref_line = f"<p><strong>Reference:</strong> {receipt_ref}</p>" if receipt_ref else ""
     html = f"""
@@ -270,7 +271,10 @@ async def send_receipt_email(
       <p style="color:#888;font-size:12px">This is your payment confirmation. Please retain for your records.</p>
     </div>
     """
-    await _send(client_email, f"Payment confirmed — {invoice_id}", html)
+    await _send(
+        client_email, f"Payment confirmed — {invoice_id}", html,
+        attachment=(f"{invoice_id}.pdf", pdf_bytes) if pdf_bytes else None,
+    )
 
 
 async def send_subscription_renewal_reminder_email(
