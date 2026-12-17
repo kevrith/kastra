@@ -4,6 +4,12 @@ const ADMIN_MANIFEST = "/manifest-admin.json";
 const ADMIN_THEME_COLOR = "#111827";
 const ADMIN_TITLE = "Kastra Admin";
 
+// What index.html ships with. public/pwa-boot.js may already have switched the tags to the admin
+// values before this runs, so "what was there" cannot be trusted to be the business app's.
+const BUSINESS_MANIFEST = "/manifest.json";
+const BUSINESS_THEME_COLOR = "#16a34a";
+const BUSINESS_TITLE = "Kastra";
+
 function ensure(selector, create) {
   let el = document.head.querySelector(selector);
   if (!el) {
@@ -38,10 +44,14 @@ export function useAdminManifest() {
       return el;
     });
 
+    const original = (el, attr, adminValue, businessValue) => {
+      const value = el.getAttribute(attr);
+      return value === adminValue ? businessValue : value;
+    };
     const previous = {
-      manifest: manifest.getAttribute("href"),
-      theme: theme.getAttribute("content"),
-      appTitle: appTitle.getAttribute("content"),
+      manifest: original(manifest, "href", ADMIN_MANIFEST, BUSINESS_MANIFEST),
+      theme: original(theme, "content", ADMIN_THEME_COLOR, BUSINESS_THEME_COLOR),
+      appTitle: original(appTitle, "content", ADMIN_TITLE, BUSINESS_TITLE),
     };
 
     manifest.setAttribute("href", ADMIN_MANIFEST);

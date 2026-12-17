@@ -34,6 +34,21 @@ describe("useAdminManifest", () => {
     expect(appTitle()).toBe("Kastra");
   });
 
+  it("restores the business app, not the admin one, when pwa-boot.js already switched the tags", () => {
+    document.head.innerHTML = `
+      <link rel="manifest" href="/manifest-admin.json" />
+      <meta name="theme-color" content="#111827" />
+      <meta name="apple-mobile-web-app-title" content="Kastra Admin" />
+    `;
+    const { unmount } = renderHook(() => useAdminManifest());
+    expect(manifestHref()).toBe("/manifest-admin.json");
+
+    unmount();
+    expect(manifestHref()).toBe("/manifest.json");
+    expect(themeColor()).toBe("#16a34a");
+    expect(appTitle()).toBe("Kastra");
+  });
+
   it("works when the page has no manifest tags, and leaves none behind", () => {
     document.head.innerHTML = "";
     const { unmount } = renderHook(() => useAdminManifest());

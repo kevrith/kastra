@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAdminManifest } from "../../hooks/useAdminManifest";
+import { useAdminInstall } from "../../hooks/useAdminInstall";
+import AdminInstallButton from "../../components/AdminInstallButton";
 import {
   superadminLogin, superadminStats, superadminRevenue, superadminPayments,
   superadminTrials, superadminAuditLog, superadminOrgs, superadminOrgDetail,
@@ -157,6 +159,7 @@ function fmtDateTime(s) { return s ? new Date(s).toLocaleString("en-KE", { day: 
 // ── Main Component ─────────────────────────────────────────────────────────────
 export default function SuperAdmin() {
   useAdminManifest();
+  const { canInstall, promptInstall } = useAdminInstall();
   const [token, setToken] = useState(() => sessionStorage.getItem("sa_token") || "");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
@@ -679,6 +682,7 @@ export default function SuperAdmin() {
               <p>ARR <span className="text-green-400 font-semibold">{fmtKES(stats.arr_kes)}</span></p>
             </div>
           )}
+          <AdminInstallButton canInstall={canInstall} onInstall={promptInstall} />
           <button onClick={logout} className="w-full flex items-center gap-2 px-3 py-2 text-gray-500 hover:text-white text-sm rounded-lg hover:bg-gray-800">
             <LogOut size={14} /> Sign out
           </button>
