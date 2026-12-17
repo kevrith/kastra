@@ -35,6 +35,8 @@ export default function QuotationDetail() {
   const [relatedInvoices, setRelatedInvoices] = useState([]);
   const [linkCopied, setLinkCopied] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailError, setEmailError] = useState("");
   const [notes, setNotes] = useState([]);
   const [noteBody, setNoteBody] = useState("");
   const [addingNote, setAddingNote] = useState(false);
@@ -170,6 +172,20 @@ export default function QuotationDetail() {
     window.open(`https://wa.me/${ph}?text=${encodeURIComponent(msg)}`, "_blank");
   };
 
+  const handleSendEmail = async () => {
+    setEmailError("");
+    setEmailSending(true);
+    try {
+      await emailQuotation(id);
+      setEmailSent(true);
+      setTimeout(() => setEmailSent(false), 3000);
+    } catch (err) {
+      setEmailError(err.response?.data?.detail ?? "The email could not be sent. Please try again.");
+    } finally {
+      setEmailSending(false);
+    }
+  };
+
   const handleCopyLink = () => {
     const link = withCode(`${publicOrigin()}/portal/q/${id}`, quotation.public_token);
     navigator.clipboard.writeText(link).then(() => {
@@ -246,8 +262,8 @@ export default function QuotationDetail() {
             <Printer size={15} /> Print
           </button>
           {quotation.client?.email && (
-            <button className="btn-secondary" onClick={async () => { try { await emailQuotation(id); setEmailSent(true); setTimeout(() => setEmailSent(false), 3000); } catch {} }} disabled={emailSent}>
-              <Mail size={15} /> {emailSent ? "Sent!" : "Email"}
+            <button className="btn-secondary" onClick={handleSendEmail} disabled={emailSent || emailSending}>
+              <Mail size={15} /> {emailSent ? "Sent!" : emailSending ? "Sending..." : "Email"}
             </button>
           )}
           <button className="btn-secondary" onClick={handleCopyLink}>
@@ -280,6 +296,7 @@ export default function QuotationDetail() {
       </div>
 
       {pdf.error && <p className="text-sm text-red-600" role="alert">{pdf.error}</p>}
+      {emailError && <p className="text-sm text-red-600" role="alert">{emailError}</p>}
 
       {/* Status actions */}
       {nextStatuses.length > 0 && (

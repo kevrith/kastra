@@ -26,7 +26,7 @@ from app.schemas.common import MessageResponse, Meta, PaginatedResponse, Respons
 from app.schemas.organization import OrganizationOut
 from app.schemas.quotation import ConvertRequest, QuotationCreate, QuotationListOut, QuotationNoteOut, QuotationOut, QuotationReopen, QuotationStatusUpdate, QuotationUpdate
 from app.services.audit_service import log_for_user
-from app.services.email_service import send_quotation_email
+from app.services.email_service import EmailDeliveryError, send_quotation_email
 from app.services.pdf_service import generate_pdf
 from app.utils.id_generator import next_id
 from app.utils.payment_instructions import compose_default
@@ -541,15 +541,20 @@ async def email_quotation(
         logger.exception("PDF generation failed for quotation email %s", qt.id)
         pdf_bytes = None
 
-    await send_quotation_email(
-        client_email=qt.client.email,
-        client_name=qt.client.name,
-        quotation_id=qt.id,
-        amount=float(qt.grand_total),
-        business_name=org.name if org else "Business",
-        expires_at=qt.expires_at.strftime("%d %b %Y") if qt.expires_at else None,
-        pdf_bytes=pdf_bytes,
-    )
+    try:
+        await send_quotation_email(
+            client_email=qt.client.email,
+            client_name=qt.client.name,
+            quotation_id=qt.id,
+            amount=float(qt.grand_total),
+            business_name=org.name if org else "Business",
+            expires_at=qt.expires_at.strftime("%d %b %Y") if qt.expires_at else None,
+            pdf_bytes=pdf_bytes,
+            reply_to=org.email if org else None,
+            strict=True,
+        )
+    except EmailDeliveryError:
+        raise HTTPException(status_code=502, detail="The email could not be sent. Please try again in a moment.")
     return MessageResponse(message="Quotation emailed to client")
 
 

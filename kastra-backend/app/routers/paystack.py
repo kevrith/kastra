@@ -152,6 +152,7 @@ def _fire_post_payment(invoice: Invoice, paid_amount: float, reference: str) -> 
                 business_name=biz_name,
                 receipt_ref=reference,
                 pdf_bytes=pdf,
+                reply_to=_org.get("email"),
             )
         asyncio.ensure_future(_send_receipt())
 

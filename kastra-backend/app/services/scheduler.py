@@ -136,6 +136,7 @@ async def _process_smart_reminders():
                                 amount=balance_due,
                                 business_name=biz_name,
                                 days_until_due=days_until,
+                                reply_to=inv.organization.email if inv.organization else None,
                             )
                         await sms_due_soon(
                             client_phone=client_phone,
@@ -157,6 +158,7 @@ async def _process_smart_reminders():
                                 business_name=biz_name,
                                 days_overdue=days_overdue,
                                 balance_due=balance_due,
+                                reply_to=inv.organization.email if inv.organization else None,
                             )
                         await sms_overdue_reminder(
                             client_phone=client_phone,

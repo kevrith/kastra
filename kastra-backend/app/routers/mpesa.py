@@ -236,6 +236,7 @@ async def mpesa_callback(request: Request, db: AsyncSession = Depends(get_db)):
                     business_name=biz_name,
                     receipt_ref=receipt_number or None,
                     pdf_bytes=pdf,
+                    reply_to=_org.get("email"),
                 )
             asyncio.ensure_future(_send_receipt_with_pdf())
 

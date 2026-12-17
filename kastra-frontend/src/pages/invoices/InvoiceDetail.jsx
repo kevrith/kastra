@@ -537,6 +537,8 @@ export default function InvoiceDetail() {
   const [etimsError, setEtimsError] = useState("");
   const [deletePaymentTarget, setDeletePaymentTarget] = useState(null);
   const [emailSent, setEmailSent] = useState(false);
+  const [emailSending, setEmailSending] = useState(false);
+  const [emailError, setEmailError] = useState("");
   const pollRef = useRef(null);
 
   const load = async () => {
@@ -585,11 +587,17 @@ export default function InvoiceDetail() {
   };
 
   const handleSendEmail = async () => {
+    setEmailError("");
+    setEmailSending(true);
     try {
       await sendInvoiceEmail(id);
       setEmailSent(true);
       setTimeout(() => setEmailSent(false), 3000);
-    } catch { /* ignore */ }
+    } catch (err) {
+      setEmailError(err.response?.data?.detail ?? "The email could not be sent. Please try again.");
+    } finally {
+      setEmailSending(false);
+    }
   };
 
   const handleDeletePayment = async () => {
@@ -647,8 +655,8 @@ export default function InvoiceDetail() {
             <Printer size={15} /> Print
           </button>
           {invoice.client?.email && (
-            <button className="btn-secondary" onClick={handleSendEmail} disabled={emailSent}>
-              <Mail size={15} /> {emailSent ? "Sent!" : "Email"}
+            <button className="btn-secondary" onClick={handleSendEmail} disabled={emailSent || emailSending}>
+              <Mail size={15} /> {emailSent ? "Sent!" : emailSending ? "Sending..." : "Email"}
             </button>
           )}
           {canPay && (
@@ -745,6 +753,8 @@ export default function InvoiceDetail() {
           </div>
         );
       })()}
+
+      {emailError && <div className="bg-red-50 text-red-700 text-sm px-3 py-2 rounded-lg" role="alert">{emailError}</div>}
 
       {/* eTIMS */}
       {etimsError && <div className="bg-red-50 text-red-700 text-sm px-3 py-2 rounded-lg">{etimsError}</div>}

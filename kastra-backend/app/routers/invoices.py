@@ -27,7 +27,7 @@ from app.schemas.common import MessageResponse, Meta, PaginatedResponse, Respons
 from app.schemas.invoice import EtimsSubmitRequest, InvoiceCreate, InvoiceExpenseOut, InvoiceListOut, InvoiceOut, MarkPaidRequest, MpesaPayRequest
 from app.schemas.organization import OrganizationOut
 from app.services.audit_service import log_for_user
-from app.services.email_service import send_invoice_email
+from app.services.email_service import EmailDeliveryError, send_invoice_email
 from app.services.etims_service import submit_to_kra
 from app.services.mpesa_service import initiate_stk_push
 from app.services.pdf_service import generate_pdf
@@ -421,15 +421,20 @@ async def email_invoice(
         logger.exception("PDF generation failed for invoice email %s", inv.id)
         pdf_bytes = None
 
-    await send_invoice_email(
-        client_email=inv.client.email,
-        client_name=inv.client.name,
-        invoice_id=inv.id,
-        amount=float(inv.grand_total),
-        business_name=biz_name,
-        due_date=inv.due_date.strftime("%d %b %Y") if inv.due_date else None,
-        pdf_bytes=pdf_bytes,
-    )
+    try:
+        await send_invoice_email(
+            client_email=inv.client.email,
+            client_name=inv.client.name,
+            invoice_id=inv.id,
+            amount=float(inv.grand_total),
+            business_name=biz_name,
+            due_date=inv.due_date.strftime("%d %b %Y") if inv.due_date else None,
+            pdf_bytes=pdf_bytes,
+            reply_to=org.email if org else None,
+            strict=True,
+        )
+    except EmailDeliveryError:
+        raise HTTPException(status_code=502, detail="The email could not be sent. Please try again in a moment.")
     asyncio.ensure_future(sms_invoice_sent(
         client_phone=inv.client.phone if inv.client else None,
         client_name=inv.client.name,

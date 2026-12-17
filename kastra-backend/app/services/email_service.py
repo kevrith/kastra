@@ -1,5 +1,6 @@
 import base64
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
 import httpx
@@ -42,13 +43,34 @@ def verify_email_verification_token(token: str) -> str:
     return payload["sub"]
 
 
+class EmailDeliveryError(Exception):
+    """A client-facing email could not be handed to the mail provider."""
+
+
+_EMAIL_RE = re.compile(r"^[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+$")
+
+
+def _clean_reply_to(address: str | None) -> str | None:
+    """A usable Reply-To address, or None. SendGrid rejects the whole request on a malformed one."""
+    address = (address or "").strip()
+    return address if _EMAIL_RE.match(address) else None
+
+
+def _business_sender_name(business_name: str | None) -> str:
+    """Display name for mail sent on a business's behalf, e.g. "Acme Hardware via Kastra"."""
+    name = " ".join((business_name or "").replace('"', "").replace("<", "").replace(">", "").split())
+    return f"{name[:80]} via Kastra" if name else "Kastra"
+
+
 async def _send_via_sendgrid(
     to_email: str, subject: str, html: str,
     attachment: tuple[str, bytes] | None = None,
+    sender_name: str | None = None,
+    reply_to: str | None = None,
 ) -> None:
     payload = {
         "personalizations": [{"to": [{"email": to_email}]}],
-        "from": {"email": settings.mail_from, "name": "Kastra"},
+        "from": {"email": settings.mail_from, "name": sender_name or "Kastra"},
         "subject": subject,
         "content": [{"type": "text/html", "value": html}],
     }
@@ -60,8 +82,9 @@ async def _send_via_sendgrid(
             "type": "application/pdf",
             "disposition": "attachment",
         }]
-    if settings.mail_reply_to:
-        payload["reply_to"] = {"email": settings.mail_reply_to}
+    reply_to = _clean_reply_to(reply_to) or _clean_reply_to(settings.mail_reply_to)
+    if reply_to:
+        payload["reply_to"] = {"email": reply_to}
     async with httpx.AsyncClient() as client:
         resp = await client.post(
             "https://api.sendgrid.com/v3/mail/send",
@@ -74,16 +97,27 @@ async def _send_via_sendgrid(
 async def _send(
     to_email: str, subject: str, html: str,
     attachment: tuple[str, bytes] | None = None,
+    sender_name: str | None = None,
+    reply_to: str | None = None,
+    strict: bool = False,
 ) -> None:
+    """Send one email. Failures are logged and swallowed unless strict, which raises
+    EmailDeliveryError so a user-triggered send can tell the user it did not go out."""
     if settings.is_production and settings.sendgrid_api_key:
         try:
-            await _send_via_sendgrid(to_email, subject, html, attachment)
-        except Exception:
+            await _send_via_sendgrid(to_email, subject, html, attachment, sender_name, reply_to)
+        except Exception as exc:
             logger.exception("SendGrid error sending to %s", to_email)
+            if strict:
+                raise EmailDeliveryError("Email delivery failed") from exc
+    elif settings.is_production:
+        logger.error("Email to %s not sent: SENDGRID_API_KEY is not set", to_email)
+        if strict:
+            raise EmailDeliveryError("Email is not configured")
     else:
         logger.info(
-            "[DEV EMAIL] To: %s | Subject: %s%s",
-            to_email, subject,
+            "[DEV EMAIL] To: %s | From: %s | Reply-To: %s | Subject: %s%s",
+            to_email, sender_name or "Kastra", reply_to or settings.mail_reply_to or "-", subject,
             f" | attachment: {attachment[0]} ({len(attachment[1])} bytes)" if attachment else "",
         )
 
@@ -205,6 +239,8 @@ async def send_invoice_email(
     business_name: str,
     due_date: str | None = None,
     pdf_bytes: bytes | None = None,
+    reply_to: str | None = None,
+    strict: bool = False,
 ) -> None:
     pay_url = public_invoice_url(invoice_id)
     due_line = f"<p><strong>Due:</strong> {due_date}</p>" if due_date else ""
@@ -223,6 +259,7 @@ async def send_invoice_email(
     await _send(
         client_email, f"Invoice {invoice_id} from {business_name}", html,
         attachment=(f"{invoice_id}.pdf", pdf_bytes) if pdf_bytes else None,
+        sender_name=_business_sender_name(business_name), reply_to=reply_to, strict=strict,
     )
 
 
@@ -233,6 +270,9 @@ async def send_quotation_email(
     amount: float,
     business_name: str,
     expires_at: str | None = None,
+    pdf_bytes: bytes | None = None,
+    reply_to: str | None = None,
+    strict: bool = False,
 ) -> None:
     portal_url = public_quotation_url(quotation_id)
     exp_line = f"<p><strong>Valid until:</strong> {expires_at}</p>" if expires_at else ""
@@ -247,7 +287,11 @@ async def send_quotation_email(
       <p><a href="{portal_url}" style="background:#16a34a;color:#fff;padding:10px 22px;border-radius:8px;text-decoration:none;display:inline-block;font-weight:600">Review Quotation</a></p>
     </div>
     """
-    await _send(client_email, f"Quotation {quotation_id} from {business_name}", html)
+    await _send(
+        client_email, f"Quotation {quotation_id} from {business_name}", html,
+        attachment=(f"{quotation_id}.pdf", pdf_bytes) if pdf_bytes else None,
+        sender_name=_business_sender_name(business_name), reply_to=reply_to, strict=strict,
+    )
 
 
 async def send_receipt_email(
@@ -258,6 +302,7 @@ async def send_receipt_email(
     business_name: str,
     receipt_ref: str | None = None,
     pdf_bytes: bytes | None = None,
+    reply_to: str | None = None,
 ) -> None:
     ref_line = f"<p><strong>Reference:</strong> {receipt_ref}</p>" if receipt_ref else ""
     html = f"""
@@ -274,6 +319,7 @@ async def send_receipt_email(
     await _send(
         client_email, f"Payment confirmed — {invoice_id}", html,
         attachment=(f"{invoice_id}.pdf", pdf_bytes) if pdf_bytes else None,
+        sender_name=_business_sender_name(business_name), reply_to=reply_to,
     )
 
 
@@ -363,6 +409,7 @@ async def send_due_soon_reminder_email(
     amount: float,
     business_name: str,
     days_until_due: int,
+    reply_to: str | None = None,
 ) -> None:
     """Friendly heads-up sent 7 days before the invoice due date."""
     due_label = "tomorrow" if days_until_due == 1 else f"in {days_until_due} day{'s' if days_until_due != 1 else ''}"
@@ -393,7 +440,10 @@ async def send_due_soon_reminder_email(
       </div>
     </div>
     """
-    await _send(client_email, f"Payment due {due_label} — {invoice_id}", html)
+    await _send(
+        client_email, f"Payment due {due_label} — {invoice_id}", html,
+        sender_name=_business_sender_name(business_name), reply_to=reply_to,
+    )
 
 
 def _build_whatsapp_link(phone: str, form_url: str, name: str) -> str:
@@ -657,6 +707,7 @@ async def send_overdue_reminder_email(
     business_name: str,
     days_overdue: int,
     balance_due: float | None = None,
+    reply_to: str | None = None,
 ) -> None:
     """Remind a client that their invoice is overdue."""
     display_amount = balance_due if balance_due is not None else amount
@@ -691,4 +742,7 @@ async def send_overdue_reminder_email(
     </div>
     """
     subject = f"[{urgency_label}] Payment {days_overdue}d overdue — {invoice_id}"
-    await _send(client_email, subject, html)
+    await _send(
+        client_email, subject, html,
+        sender_name=_business_sender_name(business_name), reply_to=reply_to,
+    )
