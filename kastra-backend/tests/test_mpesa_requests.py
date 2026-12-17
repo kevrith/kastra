@@ -109,3 +109,60 @@ async def test_callback_for_unknown_checkout_id_is_accepted_and_changes_nothing(
     assert resp.status_code == 200
     assert resp.json()["ResultCode"] == 0
     assert (await _stored(db_session, inv_id)).payment_status == "unpaid"
+
+
+async def test_a_repeated_callback_is_not_counted_twice(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    """Safaricom re-sends a callback when it thinks ours failed; the money only arrived once."""
+    from app.models.invoice_payment import InvoicePayment
+
+    inv_id = await _invoice(client, auth_headers, sample_client_id)
+    await _give_org_mpesa(db_session)
+    await _public_push(client, inv_id, "ws_CO_ONCE")
+
+    first = await client.post("/api/mpesa/callback", json=_callback("ws_CO_ONCE", 1000))
+    again = await client.post("/api/mpesa/callback", json=_callback("ws_CO_ONCE", 1000))
+
+    assert first.status_code == again.status_code == 200
+    inv = await _stored(db_session, inv_id)
+    assert float(inv.amount_paid) == 1000
+    assert inv.payment_status == "partial"
+    payments = (await db_session.execute(select(InvoicePayment).where(InvoicePayment.invoice_id == inv_id))).scalars().all()
+    assert len(payments) == 1
+
+
+async def test_a_second_real_payment_on_the_same_invoice_is_added(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    """Part payment, then the rest: each M-Pesa receipt counts once, and nothing crashes."""
+    inv_id = await _invoice(client, auth_headers, sample_client_id)
+    await _give_org_mpesa(db_session)
+    total = float((await _status(client, auth_headers, inv_id))["grand_total"])
+    await _public_push(client, inv_id, "ws_CO_P1")
+    await client.post("/api/mpesa/callback", json=_callback("ws_CO_P1", 1000, receipt="RCP1"))
+    await _public_push(client, inv_id, "ws_CO_P2")
+
+    resp = await client.post("/api/mpesa/callback", json=_callback("ws_CO_P2", total - 1000, receipt="RCP2"))
+
+    assert resp.status_code == 200
+    inv = await _stored(db_session, inv_id)
+    assert float(inv.amount_paid) == total
+    assert inv.payment_status == "paid"
+
+
+async def test_owner_prompt_asks_for_the_balance_not_the_full_total(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    inv_id = await _invoice(client, auth_headers, sample_client_id)
+    await _give_org_mpesa(db_session)
+    total = float((await _status(client, auth_headers, inv_id))["grand_total"])
+    await _public_push(client, inv_id, "ws_CO_PART")
+    await client.post("/api/mpesa/callback", json=_callback("ws_CO_PART", 1000, receipt="RCPX"))
+
+    mock = AsyncMock(return_value="ws_CO_OWNER2")
+    with patch("app.routers.invoices.initiate_stk_push", new=mock):
+        resp = await client.post(f"/api/invoices/{inv_id}/mpesa-pay", json={"phone_number": "254700000001"}, headers=auth_headers)
+
+    assert resp.status_code == 200, resp.text
+    assert mock.await_args.kwargs["amount"] == int(total - 1000)

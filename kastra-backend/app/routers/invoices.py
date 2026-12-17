@@ -319,14 +319,18 @@ async def mpesa_pay(
     if inv.currency != "KES":
         raise HTTPException(status_code=400, detail="M-Pesa payments are only available for invoices in KES. Foreign-currency invoices should be settled by bank transfer.")
 
+    balance_due = float(inv.grand_total) - float(inv.amount_paid or 0) - float(inv.amount_credited or 0)
+    if balance_due < 1:
+        raise HTTPException(status_code=400, detail="Nothing left to collect on this invoice")
+
     checkout_request_id = await initiate_stk_push(
         phone=payload.phone_number,
-        amount=int(inv.grand_total),
+        amount=int(balance_due),
         account_ref=invoice_id,
         description=f"Payment for {invoice_id}",
     )
     inv.mpesa_checkout_request_id = checkout_request_id
-    db.add(MpesaRequest(invoice_id=inv.id, checkout_request_id=checkout_request_id, amount=inv.grand_total))
+    db.add(MpesaRequest(invoice_id=inv.id, checkout_request_id=checkout_request_id, amount=int(balance_due)))
     return {"message": "STK Push sent. Check your phone.", "checkout_request_id": checkout_request_id}
 
 

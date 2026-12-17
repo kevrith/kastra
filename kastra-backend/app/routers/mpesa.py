@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.database import get_db
-from app.models.invoice import Invoice, PaymentDetail
+from app.models.invoice import Invoice
 from app.models.invoice_payment import InvoicePayment
 from app.models.mpesa_request import MpesaRequest
 from app.models.notification import Notification
@@ -17,6 +17,7 @@ from app.models.organization import Organization
 from app.services.audit_service import log_action
 from app.services.email_service import send_payment_received_email, send_receipt_email, send_plan_activated_email
 from app.services.payment_events import publish as publish_payment_event
+from app.utils.payment_detail import save_payment_detail
 from app.utils.plan_limits import PLAN_PRICES_KES
 from app.services.pdf_service import generate_pdf
 from app.services.sms_service import sms_payment_received
@@ -128,6 +129,19 @@ async def mpesa_callback(request: Request, db: AsyncSession = Depends(get_db)):
         receipt_number = str(meta.get("MpesaReceiptNumber", ""))
         paid_amount = float(meta.get("Amount", invoice.grand_total))
 
+        # Safaricom re-sends a callback it thinks failed. The same payment is never counted twice.
+        payment_ref = receipt_number or checkout_request_id
+        already = await db.execute(
+            select(InvoicePayment.id).where(
+                InvoicePayment.invoice_id == invoice.id,
+                InvoicePayment.method == "mpesa",
+                InvoicePayment.reference == payment_ref,
+            )
+        )
+        if already.first() is not None:
+            logger.info("Ignoring repeated M-Pesa callback %s for %s", payment_ref, invoice.id)
+            return {"ResultCode": 0, "ResultDesc": "Accepted"}
+
         now = datetime.now(timezone.utc)
         client_name = invoice.client.name if invoice.client else "Client"
         client_email = invoice.client.email if invoice.client else None
@@ -147,19 +161,19 @@ async def mpesa_callback(request: Request, db: AsyncSession = Depends(get_db)):
             + (f" Balance remaining: KSh {remaining:,.2f}." if invoice.payment_status == "partial" else " Invoice fully paid.")
         )
 
-        db.add(PaymentDetail(
-            invoice_id=invoice.id,
+        await save_payment_detail(
+            db, invoice.id,
             payment_method="mpesa",
             payment_date=now,
             mpesa_receipt_number=receipt_number,
             transaction_id=checkout_request_id,
-        ))
+        )
         db.add(InvoicePayment(
             invoice_id=invoice.id,
             organization_id=invoice.organization_id,
             amount=paid_amount,
             method="mpesa",
-            reference=receipt_number or checkout_request_id,
+            reference=payment_ref,
             paid_at=now,
         ))
         db.add(Notification(

@@ -20,10 +20,11 @@ from sqlalchemy.orm import selectinload
 
 from app.config import settings
 from app.database import get_db
-from app.models.invoice import Invoice, PaymentDetail
+from app.models.invoice import Invoice
 from app.models.invoice_payment import InvoicePayment
 from app.models.notification import Notification
 from app.services.audit_service import log_action
+from app.utils.payment_detail import save_payment_detail
 from app.services.email_service import send_payment_received_email, send_receipt_email, send_plan_activated_email
 from app.utils.plan_limits import PLAN_PRICES_KES
 from app.utils.rate_limit import limiter
@@ -66,13 +67,13 @@ async def _record_card_payment(db: AsyncSession, invoice: Invoice, paid_amount: 
         invoice.payment_status = "partial"
         status_label = "partial"
 
-    db.add(PaymentDetail(
-        invoice_id=invoice.id,
+    await save_payment_detail(
+        db, invoice.id,
         payment_method="card",
         payment_date=now,
         transaction_id=reference,
         notes=card_note,
-    ))
+    )
     db.add(InvoicePayment(
         invoice_id=invoice.id,
         organization_id=invoice.organization_id,
