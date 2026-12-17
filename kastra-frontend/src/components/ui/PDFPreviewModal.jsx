@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X, Printer, Download } from "lucide-react";
 import { printWithTitle } from "../../utils/printWithTitle";
 
@@ -16,39 +17,48 @@ export default function PDFPreviewModal({ open, onClose, title, filename, childr
 
   if (!open) return null;
 
-  return (
+  return createPortal(
     <>
-      {/* Print-only CSS injected while modal is mounted */}
+      {/*
+        Print-only CSS, injected while the modal is mounted. Everything else on the page is
+        removed (display: none), not just hidden: hidden content still takes up pages, and a
+        fixed-position invoice is repeated on every one of them.
+      */}
       <style>{`
         @media print {
           @page { margin: 0; size: A4 portrait; }
-          body * { visibility: hidden !important; }
-          #kastra-pdf-doc, #kastra-pdf-doc * {
-            visibility: visible !important;
-            -webkit-print-color-adjust: exact !important;
-            print-color-adjust: exact !important;
+          html, body { height: auto !important; overflow: visible !important; background: white !important; }
+          body > *:not(#kastra-pdf-modal) { display: none !important; }
+          [data-print-hide] { display: none !important; }
+          #kastra-pdf-modal, [data-print-flow] {
+            position: static !important;
+            display: block !important;
+            width: auto !important;
+            height: auto !important;
+            max-width: none !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+            background: none !important;
+            border-radius: 0 !important;
+            box-shadow: none !important;
           }
           #kastra-pdf-doc {
-            position: fixed !important;
-            inset: 0 !important;
-            width: 100% !important;
-            z-index: 99999 !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-            margin: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
         }
       `}</style>
 
-      <div className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label={title}>
+      <div id="kastra-pdf-modal" className="fixed inset-0 z-50 flex flex-col" role="dialog" aria-modal="true" aria-label={title}>
         {/* Backdrop */}
-        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
+        <div data-print-hide className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
         {/* Modal shell */}
-        <div className="relative flex flex-col w-full h-full max-w-3xl mx-auto my-4 md:my-8 bg-gray-100 rounded-xl shadow-2xl overflow-hidden">
+        <div data-print-flow className="relative flex flex-col w-full h-full max-w-3xl mx-auto my-4 md:my-8 bg-gray-100 rounded-xl shadow-2xl overflow-hidden">
 
           {/* Toolbar */}
-          <div className="flex items-center justify-between px-5 py-3 bg-white border-b border-gray-200 shrink-0">
+          <div data-print-hide className="flex items-center justify-between px-5 py-3 bg-white border-b border-gray-200 shrink-0">
             <div className="flex items-center gap-3">
               <div className="h-8 w-8 rounded-lg bg-green-50 flex items-center justify-center">
                 <Download size={15} className="text-green-600" />
@@ -77,7 +87,7 @@ export default function PDFPreviewModal({ open, onClose, title, filename, childr
           </div>
 
           {/* Document preview area — scrollable */}
-          <div className="flex-1 overflow-y-auto py-6 px-4">
+          <div data-print-flow className="flex-1 overflow-y-auto py-6 px-4">
             <div
               id="kastra-pdf-doc"
               className="rounded-lg shadow-[0_2px_24px_rgba(0,0,0,0.12)] overflow-hidden"
@@ -87,7 +97,7 @@ export default function PDFPreviewModal({ open, onClose, title, filename, childr
           </div>
 
           {/* Footer hint */}
-          <div className="shrink-0 px-5 py-2.5 bg-white border-t border-gray-200 flex items-center justify-between">
+          <div data-print-hide className="shrink-0 px-5 py-2.5 bg-white border-t border-gray-200 flex items-center justify-between">
             <p className="text-xs text-gray-400">
               Use <kbd className="px-1.5 py-0.5 bg-gray-100 rounded text-gray-600 font-mono text-[10px]">Ctrl+P</kbd> or click <strong>Print / Save PDF</strong> to download as PDF
             </p>
@@ -97,6 +107,7 @@ export default function PDFPreviewModal({ open, onClose, title, filename, childr
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
