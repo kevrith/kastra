@@ -11,7 +11,7 @@ const features = [
   {
     icon: Receipt,
     title: "Smart Invoicing",
-    desc: "Create professional invoices in seconds. Auto-numbering, VAT, WHT, discounts, and multi-item support built in.",
+    desc: "Create professional invoices in seconds. Auto-numbering, VAT, WHT, discounts, and multi-item support built in. Set your Paybill, till or bank details once, and change the payment instructions on any single invoice when you need to.",
   },
   {
     icon: FileText,
