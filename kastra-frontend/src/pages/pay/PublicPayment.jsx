@@ -221,6 +221,14 @@ export default function PublicPayment() {
           </div>
         </div>
 
+        {/* The business's own payment instructions (only sent to links that carry the secret code) */}
+        {!isPaid && invoice.payment_instructions && (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 space-y-2">
+            <h2 className="font-semibold text-gray-800">How to pay</h2>
+            <p className="text-sm text-gray-600 whitespace-pre-line">{invoice.payment_instructions}</p>
+          </div>
+        )}
+
         {/* Paid state */}
         {isPaid ? (
           <div className="bg-green-50 border border-green-200 rounded-2xl p-6 text-center space-y-3">

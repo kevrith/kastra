@@ -19,7 +19,8 @@ from app.models.mpesa_request import MpesaRequest
 from app.routers.invoices import _load_full as _invoice_load_full
 from app.schemas.invoice import InvoiceOut
 from app.schemas.organization import OrganizationOut
-from app.services.pdf_service import generate_pdf
+from app.services.pdf_service import format_money, generate_pdf
+from app.utils.payment_instructions import fill as fill_payment_text, normalize as normalize_payment_text
 from app.utils.doc_links import is_valid_public_pdf_code
 from app.utils.rate_limit import limiter
 from app.services.mpesa_service import initiate_stk_push
@@ -41,6 +42,8 @@ class PublicInvoiceOut(BaseModel):
     created_at: datetime
     mpesa_configured: bool
     paystack_configured: bool
+    # The business's own payment instructions, filled in. Only for links that carry the secret code.
+    payment_instructions: str | None = None
 
 
 class PublicMpesaRequest(BaseModel):
@@ -69,11 +72,17 @@ async def get_public_invoice(
 
     org = inv.organization
     is_kes = inv.currency == "KES"
+    has_code = is_valid_public_pdf_code("invoice", inv.id, t)
+    stored = normalize_payment_text(inv.payment_instructions)
+    payment_instructions = (
+        fill_payment_text(stored, inv.id, format_money(balance_due, inv.currency))
+        if stored and has_code and inv.payment_status != "paid" else None
+    )
     return PublicInvoiceOut(
         id=inv.id,
         business_name=org.name,
         client_name=inv.client.name,
-        client_email=inv.client.email if is_valid_public_pdf_code("invoice", inv.id, t) else None,
+        client_email=inv.client.email if has_code else None,
         currency=inv.currency,
         grand_total=inv.grand_total,
         amount_paid=amount_paid,
@@ -83,6 +92,7 @@ async def get_public_invoice(
         created_at=inv.created_at,
         mpesa_configured=is_kes and bool(org.mpesa_consumer_key and org.mpesa_shortcode and org.mpesa_passkey),
         paystack_configured=is_kes and bool(getattr(org, "paystack_secret_key", None)),
+        payment_instructions=payment_instructions,
     )
 
 

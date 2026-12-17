@@ -51,6 +51,73 @@ async def test_page_shows_client_email_with_the_right_code(client: AsyncClient, 
     assert page["client_email"] == "acme@example.com"
 
 
+# ── Payment instructions are only for someone holding the secret code ────────
+
+async def _invoice_with_instructions(client, auth_headers, client_id, text=None) -> str:
+    body = {"client_id": client_id, "items": _ITEMS}
+    if text is not None:
+        body["payment_instructions"] = text
+    return (await client.post("/api/invoices", json=body, headers=auth_headers)).json()["data"]["id"]
+
+
+async def test_page_shows_filled_instructions_with_the_right_code(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    await client.put("/api/organization", json={"payment_till": "98765"}, headers=auth_headers)
+    inv_id = await _invoice(client, auth_headers, sample_client_id)
+
+    page = (await client.get(f"/api/pay/{inv_id}", params={"t": public_pdf_code("invoice", inv_id)})).json()
+
+    assert page["payment_instructions"] == f"M-Pesa Till: 98765\nUse reference: {inv_id}"
+
+
+async def test_page_fills_the_current_balance(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    inv_id = await _invoice_with_instructions(client, auth_headers, sample_client_id, "Owing {balance}")
+
+    page = (await client.get(f"/api/pay/{inv_id}", params={"t": public_pdf_code("invoice", inv_id)})).json()
+
+    assert page["payment_instructions"] == f"Owing KSh {float(page['balance_due']):,.2f}"
+
+
+async def test_page_hides_instructions_without_the_code(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    inv_id = await _invoice_with_instructions(client, auth_headers, sample_client_id, "Till 98765")
+
+    bare = await client.get(f"/api/pay/{inv_id}")
+    wrong = await client.get(f"/api/pay/{inv_id}", params={"t": "wrong"})
+
+    for resp in (bare, wrong):
+        assert resp.status_code == 200
+        assert resp.json()["payment_instructions"] is None
+        assert resp.json()["grand_total"]  # the rest of the page still works
+
+
+async def test_page_has_no_instructions_when_the_invoice_has_none(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    inv_id = await _invoice_with_instructions(client, auth_headers, sample_client_id)
+
+    page = (await client.get(f"/api/pay/{inv_id}", params={"t": public_pdf_code("invoice", inv_id)})).json()
+
+    assert page["payment_instructions"] is None
+
+
+async def test_page_has_no_instructions_once_the_invoice_is_paid(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    inv_id = await _invoice_with_instructions(client, auth_headers, sample_client_id, "Till 98765")
+    paid = await client.patch(
+        f"/api/invoices/{inv_id}/mark-paid",
+        json={"payment_method": "cash", "payment_date": "2026-12-17T00:00:00Z"},
+        headers=auth_headers,
+    )
+    assert paid.status_code == 200, paid.text
+
+    page = (await client.get(f"/api/pay/{inv_id}", params={"t": public_pdf_code("invoice", inv_id)})).json()
+
+    assert page["payment_status"] == "paid"
+    assert page["payment_instructions"] is None
+
+
 # ── Rate limits ───────────────────────────────────────────────────────────────
 
 async def test_pay_page_is_rate_limited(client: AsyncClient, limits_on):

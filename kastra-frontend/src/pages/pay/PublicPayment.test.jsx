@@ -107,3 +107,33 @@ describe("PublicPayment card email", () => {
     expect(sessionStorage.getItem("paystack_back_url")).toBe("/portal/x");
   });
 });
+
+describe("PublicPayment payment instructions", () => {
+  it("shows the business's instructions as plain text above the payment options", async () => {
+    getPublicInvoice.mockResolvedValue({
+      data: { ...invoice, payment_instructions: "<b>Till</b> 98765\nRef INV-2026-001" },
+    });
+    const { container } = renderPage("?t=abc123");
+
+    expect(await screen.findByText(/<b>Till<\/b> 98765/)).toBeInTheDocument();
+    expect(container.querySelector("b")).toBeNull();
+    expect(screen.getByText("How to pay")).toBeInTheDocument();
+  });
+
+  it("shows nothing extra when the server sent no instructions", async () => {
+    renderPage("");
+
+    expect(await screen.findByText("INV-2026-001")).toBeInTheDocument();
+    expect(screen.queryByText("How to pay")).not.toBeInTheDocument();
+  });
+
+  it("shows no instructions on a paid invoice even if the server sent some", async () => {
+    getPublicInvoice.mockResolvedValue({
+      data: { ...invoice, payment_status: "paid", payment_instructions: "Till 98765" },
+    });
+    renderPage("?t=abc123");
+
+    expect(await screen.findByText("Payment Received")).toBeInTheDocument();
+    expect(screen.queryByText("How to pay")).not.toBeInTheDocument();
+  });
+});

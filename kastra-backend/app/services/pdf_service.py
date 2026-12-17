@@ -46,6 +46,9 @@ def _money_filter(val, currency="KES") -> str:
         return f"{symbol} 0.00"
 
 
+format_money = _money_filter  # the same "KSh 1,234.50" format the PDF uses, for other callers
+
+
 def _fmtdate_filter(val) -> str:
     if val is None:
         return "—"
