@@ -163,6 +163,15 @@ function Section({ title, icon: Icon, children }) {
   );
 }
 
+const PAYMENT_FIELDS = [
+  { key: "payment_paybill", label: "M-Pesa Paybill", placeholder: "e.g. 123456" },
+  { key: "payment_paybill_account", label: "Paybill account", placeholder: "Account number or format" },
+  { key: "payment_till", label: "M-Pesa Till", placeholder: "e.g. 5678901" },
+  { key: "payment_bank_name", label: "Bank name", placeholder: "e.g. KCB" },
+  { key: "payment_bank_account_name", label: "Bank account name", placeholder: "" },
+  { key: "payment_bank_account_number", label: "Bank account number", placeholder: "" },
+];
+
 export default function Settings() {
   const { user, logout } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -175,6 +184,8 @@ export default function Settings() {
     payment_terms_days: 30, quotation_validity_days: 30, authorised_by: "", logo_url: "", document_template: "classic",
     etims_enabled: false, etims_branch_id: "000", etims_device_serial: "", etims_auth_token: "",
     po_approval_threshold: "", invoice_approval_threshold: "",
+    payment_paybill: "", payment_paybill_account: "", payment_till: "", payment_bank_name: "",
+    payment_bank_account_name: "", payment_bank_account_number: "", payment_extra_text: "",
   });
   const [showAuthToken, setShowAuthToken] = useState(false);
   const [etimsTestResult, setEtimsTestResult] = useState(null);
@@ -338,6 +349,13 @@ export default function Settings() {
           etims_branch_id: d.etims_branch_id ?? "000",
           etims_device_serial: d.etims_device_serial ?? "",
           etims_auth_token: "",  // never pre-fill auth token for security
+          payment_paybill: d.payment_paybill ?? "",
+          payment_paybill_account: d.payment_paybill_account ?? "",
+          payment_till: d.payment_till ?? "",
+          payment_bank_name: d.payment_bank_name ?? "",
+          payment_bank_account_name: d.payment_bank_account_name ?? "",
+          payment_bank_account_number: d.payment_bank_account_number ?? "",
+          payment_extra_text: d.payment_extra_text ?? "",
         });
         setPaymentsConfigured({ paystack: d.paystack_configured ?? false, mpesa: d.mpesa_configured ?? false });
         setPayments((p) => ({ ...p, mpesa_env: d.mpesa_env ?? "sandbox" }));
@@ -737,6 +755,34 @@ export default function Settings() {
               <input className="input" type="number" min="1" max="365" value={org.quotation_validity_days}
                 onChange={(e) => setOrg({ ...org, quotation_validity_days: Number(e.target.value) })} />
               <p className="text-xs text-gray-400 mt-1">Auto-sets expiry date on new quotations</p>
+            </div>
+          </div>
+
+          <div className="pt-3 border-t border-gray-100 space-y-3">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-800">Payment Instructions</h3>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Shown on unpaid invoices. New invoices start with this text, and you can change it on each invoice.
+                Fill in only what applies to you.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {PAYMENT_FIELDS.map(({ key, label, placeholder }) => (
+                <div key={key}>
+                  <label className="label" htmlFor={`org-${key}`}>{label}</label>
+                  <input id={`org-${key}`} className="input" maxLength={100} placeholder={placeholder} value={org[key]}
+                    onChange={(e) => setOrg({ ...org, [key]: e.target.value })} />
+                </div>
+              ))}
+            </div>
+            <div>
+              <label className="label" htmlFor="org-payment_extra_text">Extra text</label>
+              <textarea id="org-payment_extra_text" className="input" rows={3} maxLength={500}
+                placeholder="e.g. Cheques payable to Acme Works Ltd" value={org.payment_extra_text}
+                onChange={(e) => setOrg({ ...org, payment_extra_text: e.target.value })} />
+              <p className="text-xs text-gray-400 mt-1">
+                <code>{"{reference}"}</code> becomes the invoice number and <code>{"{balance}"}</code> the amount still owed. Max 500 characters.
+              </p>
             </div>
           </div>
 

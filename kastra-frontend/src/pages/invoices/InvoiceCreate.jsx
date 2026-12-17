@@ -48,6 +48,9 @@ export default function InvoiceCreate() {
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
   const [dueDate, setDueDate] = useState("");
   const [notes, setNotes] = useState("");
+  // Starts from the organization's default text; once the user types, a late-arriving default must not replace it.
+  const [paymentInstructions, setPaymentInstructions] = useState("");
+  const paymentEdited = useRef(false);
   const [items, setItems] = useState([emptyItem()]);
   const [charges, setCharges] = useState([]);
   const [discountPct, setDiscountPct] = useState("0");
@@ -74,6 +77,7 @@ export default function InvoiceCreate() {
       const d = new Date();
       d.setDate(d.getDate() + days);
       setDueDate(d.toISOString().slice(0, 10));
+      if (!paymentEdited.current) setPaymentInstructions(data.data.payment_instructions_default ?? "");
     }).catch(() => {});
   }, []);
 
@@ -188,6 +192,8 @@ export default function InvoiceCreate() {
         lpo_number: lpoNumber || null,
         due_date: dueDate ? new Date(dueDate).toISOString() : null,
         notes: notes || null,
+        // Always a string: "" tells the server to use the built-in wording instead of the organization default.
+        payment_instructions: paymentInstructions,
         discount_pct: parseFloat(discountPct) || 0,
         wht_pct: parseFloat(whtPct) || 0,
         currency,
@@ -442,6 +448,19 @@ export default function InvoiceCreate() {
           <label className="label">Notes <span className="text-gray-400 font-normal">(optional)</span></label>
           <textarea className="input" rows={3} placeholder="Payment terms, special instructions…"
             value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+
+        <div className="card p-4">
+          <label className="label" htmlFor="invoice-payment-instructions">
+            Payment instructions for this invoice <span className="text-gray-400 font-normal">(optional)</span>
+          </label>
+          <textarea id="invoice-payment-instructions" className="input" rows={4} maxLength={1000}
+            placeholder="Leave empty to use the standard wording"
+            value={paymentInstructions}
+            onChange={(e) => { paymentEdited.current = true; setPaymentInstructions(e.target.value); }} />
+          <p className="text-xs text-gray-400 mt-1">
+            Starts from your default in Settings. <code>{"{reference}"}</code> becomes the invoice number and <code>{"{balance}"}</code> the amount still owed.
+          </p>
         </div>
 
         <div className="flex justify-end gap-3">
