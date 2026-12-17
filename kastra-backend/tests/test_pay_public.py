@@ -79,6 +79,19 @@ async def test_page_fills_the_current_balance(client: AsyncClient, auth_headers:
     assert page["payment_instructions"] == f"Owing KSh {float(page['balance_due']):,.2f}"
 
 
+async def test_page_balance_placeholder_matches_the_invoice_balance_with_withholding_tax(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    body = {"client_id": sample_client_id, "items": _ITEMS, "wht_pct": "2", "payment_instructions": "Owing {balance}"}
+    inv_id = (await client.post("/api/invoices", json=body, headers=auth_headers)).json()["data"]["id"]
+    invoice = (await client.get(f"/api/invoices/{inv_id}", headers=auth_headers)).json()["data"]
+    assert float(invoice["balance_due"]) < float(invoice["grand_total"])
+
+    page = (await client.get(f"/api/pay/{inv_id}", params={"t": public_pdf_code("invoice", inv_id)})).json()
+
+    assert page["payment_instructions"] == f"Owing KSh {float(invoice['balance_due']):,.2f}"
+
+
 async def test_page_hides_instructions_without_the_code(client: AsyncClient, auth_headers: dict, sample_client_id: str):
     inv_id = await _invoice_with_instructions(client, auth_headers, sample_client_id, "Till 98765")
 

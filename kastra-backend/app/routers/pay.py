@@ -74,8 +74,14 @@ async def get_public_invoice(
     is_kes = inv.currency == "KES"
     has_code = is_valid_public_pdf_code("invoice", inv.id, t)
     stored = normalize_payment_text(inv.payment_instructions)
+    # {balance} is the amount the invoice still asks for (after WHT, deposit and credits), the same figure
+    # the PDF and the on-screen document use. `balance_due` above is what the page charges, which differs.
+    owed = (
+        Decimal(str(inv.grand_total)) - Decimal(str(inv.wht_amount or 0)) - Decimal(str(inv.deposit_amount or 0))
+        - amount_paid - Decimal(str(inv.amount_credited or 0))
+    )
     payment_instructions = (
-        fill_payment_text(stored, inv.id, format_money(balance_due, inv.currency))
+        fill_payment_text(stored, inv.id, format_money(owed, inv.currency))
         if stored and has_code and inv.payment_status != "paid" else None
     )
     return PublicInvoiceOut(

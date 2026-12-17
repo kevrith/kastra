@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, computed_field, field_validator
 
 from app.schemas.client import ClientOut
 from app.utils.doc_links import public_pdf_code
+from app.utils.payment_instructions import MAX_INVOICE_TEXT
 
 
 class InvoiceExpenseOut(BaseModel):
@@ -54,7 +55,7 @@ class InvoiceCreate(BaseModel):
     due_date: datetime | None = None
     notes: str | None = None
     # None = start from the organization's default; "" (or blank) = use the built-in wording.
-    payment_instructions: str | None = Field(None, max_length=1000)
+    payment_instructions: str | None = Field(None, max_length=MAX_INVOICE_TEXT)
     discount_pct: Decimal = Decimal("0")
     wht_pct: Decimal = Decimal("0")
     deposit_amount: Decimal = Decimal("0")

@@ -454,7 +454,7 @@ export default function InvoiceCreate() {
           <label className="label" htmlFor="invoice-payment-instructions">
             Payment instructions for this invoice <span className="text-gray-400 font-normal">(optional)</span>
           </label>
-          <textarea id="invoice-payment-instructions" className="input" rows={4} maxLength={1000}
+          <textarea id="invoice-payment-instructions" className="input" rows={4} maxLength={1500}
             placeholder="Leave empty to use the standard wording"
             value={paymentInstructions}
             onChange={(e) => { paymentEdited.current = true; setPaymentInstructions(e.target.value); }} />

@@ -123,9 +123,13 @@ def _build_context(doc_type: str, doc: dict, org: dict) -> dict:
 
     # Stored text with {reference}/{balance} filled in now, so a part-paid invoice shows its current
     # balance. None means the invoice has no text of its own and the template keeps the built-in wording.
+    # {balance} is what the invoice itself says is still owed (after WHT, deposit and credits), the same
+    # figure the on-screen document uses, so the PDF and the screen cannot disagree.
+    owed = doc.get("balance_due")
     stored = normalize_payment_text(doc.get("payment_instructions"))
     payment_instructions_text = (
-        fill_payment_text(stored, str(doc.get("id", "")), _money_filter(balance_due, currency)) if stored else None
+        fill_payment_text(stored, str(doc.get("id", "")), _money_filter(balance_due if owed is None else owed, currency))
+        if stored else None
     )
 
     return {

@@ -354,9 +354,28 @@ async def test_blank_override_means_builtin_wording(client: AsyncClient, auth_he
     assert resp.json()["data"]["payment_instructions"] is None
 
 
-async def test_override_over_1000_chars_is_rejected(client: AsyncClient, auth_headers: dict, sample_client_id: str):
-    resp = await _new_invoice(client, auth_headers, sample_client_id, payment_instructions="x" * 1001)
+async def test_override_over_1500_chars_is_rejected(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    resp = await _new_invoice(client, auth_headers, sample_client_id, payment_instructions="x" * 1501)
     assert resp.status_code == 422
+
+
+async def test_largest_possible_org_default_still_creates_an_invoice(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    """Every field at its limit: the form prefills this text, so it must always be accepted back."""
+    full = "x" * 100
+    await client.put("/api/organization", json={
+        "payment_paybill": full, "payment_paybill_account": full, "payment_till": full,
+        "payment_bank_name": full, "payment_bank_account_name": full, "payment_bank_account_number": full,
+        "payment_extra_text": "y" * 500,
+    }, headers=auth_headers)
+    default = (await client.get("/api/organization", headers=auth_headers)).json()["data"]["payment_instructions_default"]
+    assert len(default) > 1000
+
+    resp = await _new_invoice(client, auth_headers, sample_client_id, payment_instructions=default)
+
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["data"]["payment_instructions"] == default
 
 
 async def test_converted_invoice_gets_org_default(client: AsyncClient, auth_headers: dict, sample_client_id: str):

@@ -121,6 +121,7 @@ async def test_pdf_balance_placeholder_uses_the_current_balance(client, auth_hea
     )
     doc["payment_status"] = "partial"
     doc["amount_paid"] = str(float(doc["grand_total"]) - 1234.5)
+    doc["balance_due"] = "1234.50"  # what InvoiceOut reports for that payment
     assert "Owing KSh 1,234.50" in _instructions_block(render_html("invoice", doc, org))
 
 
@@ -143,3 +144,15 @@ async def test_pdf_paid_invoice_has_no_instructions_block(client, auth_headers, 
     )
     doc["payment_status"] = "paid"
     assert "Payment Instructions" not in render_html("invoice", doc, org)
+
+
+async def test_pdf_balance_placeholder_matches_the_invoice_balance_with_withholding_tax(
+    client, auth_headers, sample_client_id
+):
+    doc, org = await _doc_and_org(
+        client, auth_headers, sample_client_id, wht_pct="2", payment_instructions="Owing {balance}"
+    )
+    # WHT is deducted by the client, so what is still owed is below the grand total.
+    assert float(doc["balance_due"]) < float(doc["grand_total"])
+    expected = f"Owing KSh {float(doc['balance_due']):,.2f}"
+    assert expected in _instructions_block(render_html("invoice", doc, org))

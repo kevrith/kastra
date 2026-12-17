@@ -6,7 +6,9 @@ override). `{reference}` and `{balance}` are filled in when a document is drawn,
 the text is saved, so a partly paid invoice always shows its current balance.
 """
 
-MAX_INVOICE_TEXT = 1000
+# Room for the largest default an organization can compose (six 100-character fields, 500 of extra
+# text, labels and the reference line come to about 1,200): the create form sends that text back.
+MAX_INVOICE_TEXT = 1500
 
 _REFERENCE = "{reference}"
 
