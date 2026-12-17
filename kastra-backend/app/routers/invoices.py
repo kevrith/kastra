@@ -19,6 +19,7 @@ from app.models.client import Client
 from app.models.client_price import ClientPrice
 from app.models.expense import Expense
 from app.models.invoice import Invoice, InvoiceCharge, InvoiceItem, PaymentDetail
+from app.models.mpesa_request import MpesaRequest
 from app.models.organization import Organization
 from app.models.product import Product
 from app.models.user import User
@@ -325,6 +326,7 @@ async def mpesa_pay(
         description=f"Payment for {invoice_id}",
     )
     inv.mpesa_checkout_request_id = checkout_request_id
+    db.add(MpesaRequest(invoice_id=inv.id, checkout_request_id=checkout_request_id, amount=inv.grand_total))
     return {"message": "STK Push sent. Check your phone.", "checkout_request_id": checkout_request_id}
 
 

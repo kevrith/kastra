@@ -10,6 +10,7 @@ from app.models.product import Product
 from app.models.notification import Notification
 from app.models.recurring_invoice import RecurringInvoice
 from app.models.invoice_payment import InvoicePayment
+from app.models.mpesa_request import MpesaRequest
 from app.models.client_price import ClientPrice
 from app.models.project import Project
 from app.models.supplier import Supplier, SupplierRequest, SupplierRequestInvite, SupplierRequestItem, SupplierResponseItem
@@ -25,6 +26,7 @@ from app.models.purchase_order import (
 
 __all__ = [
     "Organization",
+    "MpesaRequest",
     "User",
     "Client",
     "Quotation",

@@ -15,6 +15,7 @@ from sqlalchemy.orm import selectinload
 
 from app.database import get_db
 from app.models.invoice import Invoice
+from app.models.mpesa_request import MpesaRequest
 from app.routers.invoices import _load_full as _invoice_load_full
 from app.schemas.invoice import InvoiceOut
 from app.schemas.organization import OrganizationOut
@@ -143,4 +144,5 @@ async def public_mpesa_pay(
         org=inv.organization,
     )
     inv.mpesa_checkout_request_id = checkout_request_id
+    db.add(MpesaRequest(invoice_id=inv.id, checkout_request_id=checkout_request_id, amount=charge))
     return {"message": "STK Push sent. Check your phone.", "checkout_request_id": checkout_request_id}

@@ -3,7 +3,7 @@ import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -11,6 +11,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.invoice import Invoice, PaymentDetail
 from app.models.invoice_payment import InvoicePayment
+from app.models.mpesa_request import MpesaRequest
 from app.models.notification import Notification
 from app.models.organization import Organization
 from app.services.audit_service import log_action
@@ -54,10 +55,26 @@ async def mpesa_callback(request: Request, db: AsyncSession = Depends(get_db)):
     if not checkout_request_id:
         return {"ResultCode": 0, "ResultDesc": "Accepted"}
 
+    # Every prompt is recorded, so a payment for an earlier prompt still finds its
+    # invoice; the old column covers prompts sent before that table existed.
     result = await db.execute(
         select(Invoice)
-        .where(Invoice.mpesa_checkout_request_id == checkout_request_id)
-        .options(selectinload(Invoice.client), selectinload(Invoice.organization))
+        .where(
+            or_(
+                Invoice.id.in_(select(MpesaRequest.invoice_id).where(MpesaRequest.checkout_request_id == checkout_request_id)),
+                Invoice.mpesa_checkout_request_id == checkout_request_id,
+            )
+        )
+        .options(
+            selectinload(Invoice.client),
+            selectinload(Invoice.organization),
+            # The receipt emailed after payment is built from the full invoice; leaving these
+            # unloaded makes that step raise (async lazy-load) after the payment is committed.
+            selectinload(Invoice.items),
+            selectinload(Invoice.charges),
+            selectinload(Invoice.payment_detail),
+            selectinload(Invoice.expenses),
+        )
     )
     invoice = result.scalar_one_or_none()
 
@@ -185,6 +202,8 @@ async def mpesa_callback(request: Request, db: AsyncSession = Depends(get_db)):
         if client_email:
             from app.schemas.invoice import InvoiceOut
             from app.schemas.organization import OrganizationOut
+            # The update expired the server-set timestamp; reading it lazily here would raise.
+            await db.refresh(invoice, attribute_names=["updated_at"])
             _doc = InvoiceOut.model_validate(invoice).model_dump(mode="json")
             _org = OrganizationOut.model_validate(invoice.organization).model_dump(mode="json") if invoice.organization else {}
             _inv_id = invoice.id
