@@ -132,7 +132,15 @@ def _build_context(doc_type: str, doc: dict, org: dict) -> dict:
         if stored else None
     )
 
+    # What the client actually has to pay: the total less tax they withhold and any deposit already received.
+    payable = (
+        float(doc.get("grand_total") or 0)
+        - float(doc.get("wht_amount") or 0)
+        - (float(doc.get("deposit_amount") or 0) if doc_type == "invoice" else 0)
+    )
+
     return {
+        "payable": payable,
         "doc_type": doc_type,
         "doc": doc,
         "org": org,
@@ -148,10 +156,16 @@ def _build_context(doc_type: str, doc: dict, org: dict) -> dict:
     }
 
 
+DOCUMENT_TEMPLATES = ("classic", "executive", "vivid")
+
+
 def render_html(doc_type: str, doc: dict, org: dict) -> str:
+    """Render the document in the layout the business picked in Settings (the same three as on screen)."""
     ctx = _build_context(doc_type, doc, org)
-    template = _jinja_env.get_template("document.html")
-    return template.render(**ctx)
+    name = org.get("document_template")
+    name = name if name in DOCUMENT_TEMPLATES else "classic"
+    ctx["template_name"] = name
+    return _jinja_env.get_template(f"document_{name}.html").render(**ctx)
 
 
 async def html_to_pdf(html: str) -> bytes:

@@ -13,12 +13,10 @@
     background: #fff;
     line-height: 1.55;
   }
-  .page {
-    padding: 44px 52px;
-    max-width: 700px;
-    margin: 0 auto;
-    min-height: 900px;
-  }
+  .page { max-width: 700px; margin: 0 auto; }
+  /* Never split a box (totals, notes, payment blocks) across two pages. */
+  .totals, .block, .etims-block, .signature-wrap, tr { break-inside: avoid; }
+  .body { padding: 44px 52px; }
   @page { size: A4; margin: 10mm 12mm; }
 
   /* Header */
@@ -68,6 +66,7 @@
   .total-row.grand { font-weight: 800; font-size: 16px; color: #111827; margin-top: 4px; padding: 10px 0 6px; }
   .total-row.grand span:last-child { color: #16a34a; }
   .total-row.vat { border-bottom: 1px solid #e5e7eb; }
+  .total-row span:last-child { white-space: nowrap; margin-left: 8px; }
   .total-row.paid-row { color: #15803d; border-top: 1px dashed #e5e7eb; margin-top: 2px; font-size: 13px; }
   .total-row.balance-row { font-weight: 700; color: #b91c1c; font-size: 14px; }
 
@@ -118,11 +117,23 @@
     border-top: 1px solid #e5e7eb; margin-top: 32px; padding-top: 16px;
     text-align: center; font-size: 11px; color: #9ca3af;
   }
+
+  /* Charges, withholding tax, deposit (the on-screen document shows these too) */
+  .charges { margin-bottom: 14px; }
+  .charge-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 12px; color: #6b7280; border-bottom: 1px solid #f3f4f6; }
+  .total-row.wht { font-size: 11px; color: #92400e; }
+  .total-row.deposit { font-size: 11px; color: #15803d; }
+  .total-row.payable { font-weight: 800; font-size: 14px; color: #111827; padding-top: 8px; border-top: 1px solid #e5e7eb; }
+  .total-row.payable span:last-child { color: #16a34a; }
 </style>
+{% block theme_css %}{% endblock %}
 </head>
 <body>
-<div class="page">
+<div class="page theme-{{ template_name }}" data-template="{{ template_name }}">
+{% block masthead %}{% endblock %}
+<div class="body">
 
+{% block header %}
   <!-- Header -->
   <div class="header">
     <div class="header-left">
@@ -153,6 +164,9 @@
       {% if doc_type == "invoice" and doc.quotation_id %}
         <div class="doc-meta">Ref: {{ doc.quotation_id }}</div>
       {% endif %}
+      {% if doc_type == "invoice" and doc.lpo_number %}
+        <div class="doc-meta">LPO: {{ doc.lpo_number }}</div>
+      {% endif %}
       <span class="status-badge" style="background:{{ status_color.bg }};color:{{ status_color.text }}">
         {{ status_label }}
       </span>
@@ -160,6 +174,9 @@
   </div>
 
   <div class="divider"></div>
+{% endblock %}
+
+{% block billto %}
 
   <!-- Bill To -->
   <div class="bill-to">
@@ -169,6 +186,8 @@
     {% if doc.client.phone %}<div class="client-detail">{{ doc.client.phone }}</div>{% endif %}
     {% if doc.client.address %}<div class="client-detail">{{ doc.client.address }}</div>{% endif %}
   </div>
+
+{% endblock %}
 
   <!-- Line items -->
   {% set has_line_discounts = doc['items'] | map(attribute='discount_pct') | map('float') | select('gt', 0) | list | length > 0 %}
@@ -200,12 +219,29 @@
     </tbody>
   </table>
 
+  {% if doc.charges %}
+  <div class="charges">
+    <div class="section-label">Charges</div>
+    {% for c in doc.charges %}
+    <div class="charge-row"><span>{{ c.description }}</span><span>{{ c.amount | money(currency) }}</span></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
   <!-- Totals -->
+  {% set labour = (doc.charges or []) | selectattr('description', 'equalto', 'Labour') | first %}
+  {% set other_charges = (doc.charges_total | float) - ((labour.amount | float) if labour else 0) %}
   <div class="totals">
     <div class="totals-inner">
-      <div class="total-row"><span>Subtotal</span><span>{{ doc.subtotal | money(currency) }}</span></div>
+      <div class="total-row subtotal"><span>Items subtotal</span><span>{{ doc.subtotal | money(currency) }}</span></div>
       {% if doc.total_discount | float > 0 %}
-      <div class="total-row" style="color:#dc2626"><span>Discount</span><span>- {{ doc.total_discount | money(currency) }}</span></div>
+      <div class="total-row discount" style="color:#dc2626"><span>Discount</span><span>- {{ doc.total_discount | money(currency) }}</span></div>
+      {% endif %}
+      {% if labour %}
+      <div class="total-row"><span>Labour ({{ ((labour.amount | float) / (doc.subtotal | float) * 100) | round(2) if (doc.subtotal | float) > 0 else 0 }}%)</span><span>{{ labour.amount | money(currency) }}</span></div>
+      {% endif %}
+      {% if other_charges > 0 %}
+      <div class="total-row"><span>Other charges</span><span>{{ other_charges | money(currency) }}</span></div>
       {% endif %}
       {% if doc.vat_amount | float > 0 %}
       <div class="total-row vat"><span>VAT (16%)</span><span>{{ doc.vat_amount | money(currency) }}</span></div>
@@ -215,6 +251,15 @@
       <div class="total-row" style="font-size:11px;color:#6b7280">
         <span>≈ KES equivalent (rate {{ doc.exchange_rate }})</span><span>{{ doc.kes_equivalent | money("KES") }}</span>
       </div>
+      {% endif %}
+      {% if doc.wht_amount | float > 0 %}
+      <div class="total-row wht"><span>WHT ({{ doc.wht_pct }}%) — deducted by client</span><span>- {{ doc.wht_amount | money(currency) }}</span></div>
+      {% endif %}
+      {% if doc_type == "invoice" and doc.deposit_amount | float > 0 %}
+      <div class="total-row deposit"><span>Deposit received</span><span>- {{ doc.deposit_amount | money(currency) }}</span></div>
+      {% endif %}
+      {% if doc.wht_amount | float > 0 or (doc_type == "invoice" and doc.deposit_amount | float > 0) %}
+      <div class="total-row payable"><span>Amount Payable</span><span>{{ payable | money(currency) }}</span></div>
       {% endif %}
       {% if doc_type == "invoice" and doc.payment_status == "partial" %}
       <div class="total-row paid-row"><span>Amount Paid</span><span>{{ doc.amount_paid | money(currency) }}</span></div>
@@ -264,18 +309,17 @@
 
   <!-- Payment instructions (unpaid/partial) -->
   {% if doc_type == "invoice" and doc.payment_status != "paid" %}
-  <div class="block">
+  <div class="block pay">
     <div class="block-label">Payment Instructions</div>
     {% if payment_instructions_text %}
     <p style="font-size:12px;white-space:pre-line">{{ payment_instructions_text }}</p>
     {% else %}
-    <p style="font-size:12px">
-      {% if doc.payment_status == "partial" %}
+    <p style="font-size:12px">{%- if doc.payment_status == "partial" -%}
         Balance of <strong style="color:#b91c1c">{{ balance_due | money(currency) }}</strong> remaining.
         Pay via M-Pesa, Bank Transfer, or Cash. Reference: <strong style="font-family:monospace">{{ doc.id }}</strong>
-      {% else %}
+      {%- else -%}
         Pay via M-Pesa, Bank Transfer, or Cash. Use reference: <strong style="font-family:monospace">{{ doc.id }}</strong>
-      {% endif %}
+      {%- endif -%}
     </p>
     {% endif %}
   </div>
@@ -308,6 +352,7 @@
   </div>
   {% endif %}
 
+{% block footer %}
   <!-- Footer -->
   <div class="footer">
     <div>
@@ -320,6 +365,8 @@
     <div style="margin-top:4px">{{ org.name or "Your Business" }}</div>
   </div>
 
+{% endblock %}
+</div><!-- /.body -->
 </div>
 </body>
 </html>

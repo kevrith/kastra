@@ -1,0 +1,110 @@
+{# Executive: dark header band with an amber strip, mirroring ExecutiveTemplate.jsx. #}
+{% extends "document_base.html" %}
+
+{% block theme_css %}
+<style>
+  body { color: #334155; }
+  .body { padding: 32px 44px; }
+  .masthead { background: #1e293b; padding: 32px 44px 28px; display: flex; justify-content: space-between; align-items: flex-start; }
+  .masthead-strip { height: 4px; background: #f59e0b; }
+  .masthead .logo-box { border: 1.5px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.15); color: #fff; border-radius: 6px; width: 52px; height: 52px; }
+  .masthead .logo-box img { background: #fff; border-radius: 6px; width: 52px; height: 52px; }
+  .masthead .org-name { color: #f8fafc; font-size: 19px; letter-spacing: -0.3px; }
+  .masthead .org-detail { color: #94a3b8; }
+  .masthead .org-detail.pin { color: #64748b; }
+  .masthead .doc-label { color: #94a3b8; letter-spacing: 2px; margin-bottom: 6px; }
+  .masthead .doc-id { color: #f8fafc; font-size: 26px; }
+  .masthead .doc-meta { color: #94a3b8; }
+  .masthead .doc-meta.dim { color: #64748b; }
+  .masthead .doc-due { color: #f59e0b; }
+  .masthead .doc-due.paid { color: #64748b; }
+
+  .billto-row { display: flex; justify-content: space-between; margin-bottom: 32px; }
+  .section-label { color: #94a3b8; letter-spacing: 1.5px; margin-bottom: 8px; }
+  .client-name { font-size: 15px; color: #0f172a; }
+  .client-detail { color: #475569; }
+  .billto-row .status-badge { margin-top: 0; border-radius: 4px; padding: 5px 16px; font-size: 12px; letter-spacing: 1px; font-weight: 700; }
+
+  thead tr { background: transparent; border-bottom: 2px solid #1e293b; }
+  th { color: #0f172a; text-transform: uppercase; font-size: 10px; letter-spacing: 1px; font-weight: 700; padding: 10px 8px; }
+  td { padding: 11px 8px; border-bottom: 1px solid #f1f5f9; }
+  tr:nth-child(even) td { background: transparent; }
+
+  .section-label + .charge-row { border-top: 0; }
+  .charge-row { color: #475569; border-bottom: 1px solid #f1f5f9; }
+
+  .totals-inner { width: 270px; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
+  .total-row { padding: 9px 16px; color: #475569; border-top: 1px solid #e2e8f0; margin: 0; }
+  .total-row.subtotal { background: #f8fafc; border-top: 0; }
+  .total-row.vat { border-bottom: 0; }
+  .total-row.grand { background: #1e293b; color: #fff; font-size: 15px; font-weight: 700; padding: 12px 16px; margin: 0; }
+  .total-row.grand span:last-child { color: #f59e0b; }
+  .total-row.wht { background: #fffbeb; border-top: 1px solid #fde68a; padding: 8px 16px; }
+  .total-row.deposit { background: #f0fdf4; border-top: 1px solid #bbf7d0; padding: 8px 16px; }
+  .total-row.payable { background: #1e293b; color: #fff; font-size: 14px; border-top: 2px solid #475569; padding: 12px 16px; }
+  .total-row.payable span:last-child { color: #f59e0b; }
+  .total-row.paid-row { background: #f0fdf4; border-top: 1px solid #bbf7d0; margin: 0; }
+  .total-row.balance-row { background: #fff1f2; border-top: 1px solid #fecdd3; }
+
+  .block:not(.green):not(.orange) { background: #f8fafc; border: 0; border-left: 4px solid #1e293b; border-radius: 0 6px 6px 0; }
+  .block.pay:not(.green):not(.orange) { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; }
+  .block.pay:not(.green):not(.orange) .block-label { color: #92400e; }
+  .block.pay p { color: #78350f; }
+
+  .etims-block { background: #fffbeb; border-color: #fde68a; }
+  .etims-label { color: #92400e; }
+  .etims-inv { color: #78350f; }
+  .etims-hint { color: #b45309; }
+
+  .footer { border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; text-align: left; color: #94a3b8; }
+  .footer .biz { font-weight: 600; color: #64748b; }
+</style>
+{% endblock %}
+
+{% block masthead %}
+<div class="masthead">
+  <div class="header-left">
+    <div class="logo-box">{% if org.logo_url %}<img src="{{ org.logo_url }}" alt="logo">{% else %}{{ org_initials }}{% endif %}</div>
+    <div>
+      <div class="org-name">{{ org.name or "Your Business" }}</div>
+      {% if org.address %}<div class="org-detail">{{ org.address }}</div>{% endif %}
+      {% if org.phone or org.email %}<div class="org-detail">{{ [org.phone, org.email] | select | join("  ·  ") }}</div>{% endif %}
+      {% if org.kra_pin %}<div class="org-detail pin">KRA PIN: {{ org.kra_pin }}</div>{% endif %}
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="doc-label">{{ "Tax Invoice" if doc_type == "invoice" else "Quotation" }}</div>
+    <div class="doc-id">{{ doc.id }}</div>
+    <div class="doc-meta">Issued: {{ doc.created_at | fmtdate }}</div>
+    {% if doc_type == "invoice" and doc.due_date %}<div class="doc-due {{ 'paid' if doc.payment_status == 'paid' }}">Due: {{ doc.due_date | fmtdate }}</div>{% endif %}
+    {% if doc_type == "invoice" and doc.quotation_id %}<div class="doc-meta dim">Ref: {{ doc.quotation_id }}</div>{% endif %}
+    {% if doc_type == "invoice" and doc.lpo_number %}<div class="doc-meta dim">LPO: {{ doc.lpo_number }}</div>{% endif %}
+  </div>
+</div>
+<div class="masthead-strip"></div>
+{% endblock %}
+
+{% block header %}{% endblock %}
+
+{% block billto %}
+  <div class="billto-row">
+    <div>
+      <div class="section-label">Bill To</div>
+      <div class="client-name">{{ doc.client.name }}</div>
+      {% if doc.client.email %}<div class="client-detail">{{ doc.client.email }}</div>{% endif %}
+      {% if doc.client.phone %}<div class="client-detail">{{ doc.client.phone }}</div>{% endif %}
+      {% if doc.client.address %}<div class="client-detail">{{ doc.client.address }}</div>{% endif %}
+    </div>
+    <div style="text-align:right">
+      <div class="section-label">Status</div>
+      <span class="status-badge" style="background:{{ status_color.bg }};color:{{ status_color.text }}">{{ status_label }}</span>
+    </div>
+  </div>
+{% endblock %}
+
+{% block footer %}
+  <div class="footer">
+    <div>{% if doc_type == "invoice" %}Computer-generated tax invoice. No signature required.{% else %}Valid for {{ org.quotation_validity_days or 30 }} days from issue date.{% endif %}</div>
+    <div class="biz">{{ org.name or "Your Business" }}</div>
+  </div>
+{% endblock %}
