@@ -2,7 +2,9 @@ import uuid
 from decimal import Decimal
 from datetime import datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, computed_field, field_validator
+
+from app.utils.payment_instructions import compose_default, normalize
 
 
 class OrganizationUpdate(BaseModel):
@@ -16,6 +18,13 @@ class OrganizationUpdate(BaseModel):
     authorised_by: str | None = None
     logo_url: str | None = None
     document_template: str | None = None
+    payment_paybill: str | None = Field(None, max_length=100)
+    payment_paybill_account: str | None = Field(None, max_length=100)
+    payment_till: str | None = Field(None, max_length=100)
+    payment_bank_name: str | None = Field(None, max_length=100)
+    payment_bank_account_name: str | None = Field(None, max_length=100)
+    payment_bank_account_number: str | None = Field(None, max_length=100)
+    payment_extra_text: str | None = Field(None, max_length=500)
     etims_enabled: bool | None = None
     po_approval_threshold: Decimal | None = None
     invoice_approval_threshold: Decimal | None = None
@@ -30,6 +39,16 @@ class OrganizationUpdate(BaseModel):
     mpesa_passkey: str | None = None
     mpesa_env: str | None = None
 
+    @field_validator(
+        "payment_paybill", "payment_paybill_account", "payment_till", "payment_bank_name",
+        "payment_bank_account_name", "payment_bank_account_number", "payment_extra_text",
+        mode="before",
+    )
+    @classmethod
+    def blank_means_cleared(cls, v):
+        # "" or whitespace clears the field (stored as NULL) instead of saving an empty string.
+        return normalize(v) if isinstance(v, str) else v
+
 
 class OrganizationOut(BaseModel):
     id: uuid.UUID
@@ -43,6 +62,13 @@ class OrganizationOut(BaseModel):
     authorised_by: str | None
     logo_url: str | None
     document_template: str
+    payment_paybill: str | None = None
+    payment_paybill_account: str | None = None
+    payment_till: str | None = None
+    payment_bank_name: str | None = None
+    payment_bank_account_name: str | None = None
+    payment_bank_account_number: str | None = None
+    payment_extra_text: str | None = None
     etims_enabled: bool
     po_approval_threshold: Decimal | None = None
     invoice_approval_threshold: Decimal | None = None
@@ -66,6 +92,12 @@ class OrganizationOut(BaseModel):
     next_billing_date: datetime | None = None
 
     model_config = {"from_attributes": True}
+
+    @computed_field
+    @property
+    def payment_instructions_default(self) -> str | None:
+        """The text a new invoice starts with, composed from the payment fields above."""
+        return compose_default(self)
 
     @classmethod
     def from_orm_with_flags(cls, org) -> "OrganizationOut":

@@ -129,3 +129,39 @@ async def test_updating_your_org_does_not_touch_another(
     after = await _get_org(client, other_org_headers)
     assert after["name"] == before["name"]
     assert after["phone"] == before["phone"]
+
+
+# ── Payment instructions ─────────────────────────────────────────────────────
+
+async def test_payment_instructions_default_is_composed_from_fields(client: AsyncClient, auth_headers: dict):
+    resp = await client.put("/api/organization", json={
+        "payment_paybill": "123456",
+        "payment_paybill_account": "INV",
+        "payment_extra_text": "Call 0700 000 000",
+    }, headers=auth_headers)
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["data"]["payment_instructions_default"] == (
+        "M-Pesa Paybill: 123456, Account: INV\nCall 0700 000 000\nUse reference: {reference}"
+    )
+
+
+async def test_blank_payment_field_is_cleared(client: AsyncClient, auth_headers: dict):
+    await client.put("/api/organization", json={"payment_paybill": "123456"}, headers=auth_headers)
+    await client.put("/api/organization", json={"payment_paybill": "  "}, headers=auth_headers)
+    org = await _get_org(client, auth_headers)
+    assert org["payment_paybill"] is None
+    assert org["payment_instructions_default"] is None
+
+
+async def test_payment_extra_text_over_500_chars_is_rejected(client: AsyncClient, auth_headers: dict):
+    resp = await client.put("/api/organization", json={"payment_extra_text": "x" * 501}, headers=auth_headers)
+    assert resp.status_code == 422
+
+
+async def test_payment_instructions_are_per_org(
+    client: AsyncClient, auth_headers: dict, other_org_headers: dict
+):
+    await client.put("/api/organization", json={"payment_till": "98765"}, headers=auth_headers)
+    other = await _get_org(client, other_org_headers)
+    assert other["payment_till"] is None
+    assert other["payment_instructions_default"] is None
