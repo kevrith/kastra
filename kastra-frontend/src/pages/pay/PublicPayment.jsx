@@ -42,7 +42,7 @@ export default function PublicPayment() {
   }, [invoice?.client_email]);
 
   const load = () =>
-    getPublicInvoice(invoiceId)
+    getPublicInvoice(invoiceId, code)
       .then(({ data }) => setInvoice(data))
       .catch(() => setNotFound(true))
       .finally(() => setLoading(false));
@@ -52,7 +52,7 @@ export default function PublicPayment() {
   useEffect(() => {
     if (sent && invoice?.payment_status !== "paid") {
       pollRef.current = setInterval(() => {
-        getPublicInvoice(invoiceId).then(({ data }) => {
+        getPublicInvoice(invoiceId, code).then(({ data }) => {
           setInvoice(data);
           if (data.payment_status === "paid" || data.payment_status === "partial") {
             clearInterval(pollRef.current);
@@ -92,6 +92,8 @@ export default function PublicPayment() {
     try {
       const { data } = await initializePaystack(invoiceId, cardEmail, requestedAmount);
       if (backUrl) sessionStorage.setItem("paystack_back_url", backUrl);
+      // Paystack sends the client to a page that has no code of its own; keep it for the "View Invoice" link.
+      if (code) sessionStorage.setItem("paystack_pay_code", code);
       window.location.href = data.authorization_url;
     } catch (err) {
       setCardError(err.response?.data?.detail ?? "Card payment initialization failed. Please try again.");

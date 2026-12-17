@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, Link, useNavigate } from "react-router-dom";
 import { verifyPaystackPayment } from "../../api/portal";
+import { withCode } from "../../utils/publicLinks";
 import { CheckCircle, AlertCircle, Loader, RefreshCw, ArrowLeft, FileText } from "lucide-react";
 
 function ksh(val) {
@@ -21,8 +22,12 @@ export default function PaystackVerify() {
   const [retrying, setRetrying] = useState(false);
   const timerRef = useRef(null);
 
-  // Recover the portal back-link saved before the Paystack redirect
-  const backUrl = sessionStorage.getItem("paystack_back_url") || null;
+  // Recover the portal back-link and secret code saved before the Paystack redirect.
+  // Read once: they are cleared from storage when the payment is confirmed.
+  const [backUrl] = useState(() => sessionStorage.getItem("paystack_back_url") || null);
+  const [payCode] = useState(() => sessionStorage.getItem("paystack_pay_code") || null);
+  const invoiceLink = (id) =>
+    withCode(`/pay/${id}${backUrl ? `?back=${encodeURIComponent(backUrl)}` : ""}`, payCode);
 
   const verify = async (attempt = 0) => {
     if (!reference) {
@@ -35,6 +40,7 @@ export default function PaystackVerify() {
 
       if (data.status === "paid") {
         sessionStorage.removeItem("paystack_back_url");
+        sessionStorage.removeItem("paystack_pay_code");
         setStatus("paid");
       } else if (attempt < MAX_RETRIES) {
         setRetryCount(attempt + 1);
@@ -129,7 +135,7 @@ export default function PaystackVerify() {
             ) : null}
             {info?.invoice_id && (
               <Link
-                to={`/pay/${info.invoice_id}${backUrl ? `?back=${encodeURIComponent(backUrl)}` : ""}`}
+                to={invoiceLink(info.invoice_id)}
                 className={`w-full flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-medium transition-colors border ${
                   backUrl
                     ? "border-gray-200 text-gray-600 hover:border-gray-300 hover:text-gray-800"
@@ -186,7 +192,7 @@ export default function PaystackVerify() {
           )}
           {info?.invoice_id && (
             <Link
-              to={`/pay/${info.invoice_id}${backUrl ? `?back=${encodeURIComponent(backUrl)}` : ""}`}
+              to={invoiceLink(info.invoice_id)}
               className="block text-sm text-gray-400 hover:text-gray-600 underline"
             >
               View invoice

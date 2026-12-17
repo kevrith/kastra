@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { renderWithRouter } from "../../test/utils";
 import PublicPayment from "./PublicPayment";
@@ -12,6 +12,8 @@ vi.mock("../../api/pay", () => ({
 vi.mock("../../api/portal", () => ({ initializePaystack: vi.fn() }));
 
 import { getPublicInvoice } from "../../api/pay";
+import { initializePaystack } from "../../api/portal";
+import userEvent from "@testing-library/user-event";
 
 const invoice = {
   id: "INV-2026-001",
@@ -54,5 +56,54 @@ describe("PublicPayment PDF link", () => {
 
     expect(await screen.findByText("INV-2026-001")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /download pdf/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("PublicPayment secret code", () => {
+  it("sends the secret code when it loads the invoice, so the server can show the email", async () => {
+    renderPage("?t=abc123");
+
+    await screen.findByText("INV-2026-001");
+    expect(getPublicInvoice).toHaveBeenCalledWith("INV-2026-001", "abc123");
+  });
+
+  it("sends no code on an older link", async () => {
+    renderPage("");
+
+    await screen.findByText("INV-2026-001");
+    expect(getPublicInvoice).toHaveBeenCalledWith("INV-2026-001", null);
+  });
+});
+
+describe("PublicPayment card email", () => {
+  const cardInvoice = { ...invoice, paystack_configured: true };
+
+  it("asks for an email when the server did not send one (no code)", async () => {
+    getPublicInvoice.mockResolvedValue({ data: { ...cardInvoice, client_email: null } });
+    renderPage("");
+
+    expect(await screen.findByPlaceholderText("your@email.com")).toHaveValue("");
+  });
+
+  it("does not ask again when the server sent the email (valid code)", async () => {
+    getPublicInvoice.mockResolvedValue({ data: cardInvoice });
+    renderPage("?t=abc123");
+
+    await screen.findByText("INV-2026-001");
+    expect(screen.queryByPlaceholderText("your@email.com")).not.toBeInTheDocument();
+  });
+
+  it("keeps the code for the card-return page before leaving for Paystack", async () => {
+    sessionStorage.clear();
+    initializePaystack.mockResolvedValue({ data: { authorization_url: "about:blank#paystack" } });
+    getPublicInvoice.mockResolvedValue({ data: cardInvoice });
+    renderPage("?t=abc123&back=%2Fportal%2Fx");
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /pay .* by card/i }));
+
+    await waitFor(() => expect(initializePaystack).toHaveBeenCalled());
+    expect(sessionStorage.getItem("paystack_pay_code")).toBe("abc123");
+    expect(sessionStorage.getItem("paystack_back_url")).toBe("/portal/x");
   });
 });
