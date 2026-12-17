@@ -100,3 +100,21 @@ async def test_the_public_pdf_download_uses_the_businesss_template(client, auth_
 
     assert resp.status_code == 200, resp.text
     assert _LAYOUT_MARKERS["executive"] in seen["html"]
+
+
+async def test_the_client_quotation_download_uses_the_businesss_template(client, auth_headers, sample_client_id, db_session, monkeypatch):
+    quote = (await client.post("/api/quotations", json={"client_id": sample_client_id, "items": _ITEMS}, headers=auth_headers)).json()["data"]
+    await db_session.execute(update(Organization).values(document_template="vivid"))
+    await db_session.commit()
+    seen = {}
+
+    async def fake_html_to_pdf(html):
+        seen["html"] = html
+        return b"%PDF-fake"
+
+    monkeypatch.setattr(pdf_service, "html_to_pdf", fake_html_to_pdf)
+
+    resp = await client.get(f"/api/portal/q/{quote['id']}/pdf", params={"t": public_pdf_code("quotation", quote["id"])})
+
+    assert resp.status_code == 200, resp.text
+    assert _LAYOUT_MARKERS["vivid"] in seen["html"]
