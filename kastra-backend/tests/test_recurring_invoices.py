@@ -157,3 +157,34 @@ async def test_another_org_cannot_bill_against_your_client(
         "items": _ITEMS, "next_run_at": NEXT_RUN,
     }, headers=other_org_headers)
     assert resp.status_code == 404
+
+
+# ── Payment instructions on generated invoices ───────────────────────────────
+
+async def test_recurring_run_snapshots_org_payment_instructions(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str, db_session
+):
+    from unittest.mock import patch
+
+    from app.services.scheduler import _fire_recurring_invoices
+
+    class _SameSession:
+        """Stand in for AsyncSessionLocal so the job uses the test's session."""
+        def __call__(self):
+            return self
+        async def __aenter__(self):
+            return db_session
+        async def __aexit__(self, *exc):
+            return False
+
+    await client.put("/api/organization", json={"payment_till": "98765"}, headers=auth_headers)
+    due = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    await _create_recurring(client, auth_headers, sample_client_id, next_run_at=due)
+
+    with patch("app.services.scheduler.AsyncSessionLocal", _SameSession()):
+        await _fire_recurring_invoices()
+
+    invoices = (await client.get("/api/invoices", headers=auth_headers)).json()["data"]
+    assert len(invoices) == 1
+    created = (await client.get(f"/api/invoices/{invoices[0]['id']}", headers=auth_headers)).json()["data"]
+    assert created["payment_instructions"] == "M-Pesa Till: 98765\nUse reference: {reference}"

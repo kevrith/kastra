@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
-from pydantic import BaseModel, computed_field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
 
 from app.schemas.client import ClientOut
 from app.utils.doc_links import public_pdf_code
@@ -53,6 +53,8 @@ class InvoiceCreate(BaseModel):
     lpo_number: str | None = None
     due_date: datetime | None = None
     notes: str | None = None
+    # None = start from the organization's default; "" (or blank) = use the built-in wording.
+    payment_instructions: str | None = Field(None, max_length=1000)
     discount_pct: Decimal = Decimal("0")
     wht_pct: Decimal = Decimal("0")
     deposit_amount: Decimal = Decimal("0")
@@ -134,6 +136,7 @@ class InvoiceOut(BaseModel):
 
     quotation_id: str | None
     lpo_number: str | None
+    payment_instructions: str | None = None
     client_id: uuid.UUID
     client: ClientOut
     payment_status: str

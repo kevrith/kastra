@@ -41,6 +41,9 @@ class Invoice(Base):
     invoice_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     due_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     lpo_number: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # Snapshot of the payment instructions to print on this invoice; NULL = built-in wording.
+    # {reference} and {balance} stay as placeholders and are filled in when the document is drawn.
+    payment_instructions: Mapped[str | None] = mapped_column(Text, nullable=True)
     discount_pct: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0)
     total_discount: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0)
     charges_total: Mapped[Decimal] = mapped_column(Numeric(15, 2), nullable=False, default=0)

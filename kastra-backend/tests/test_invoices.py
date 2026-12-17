@@ -305,3 +305,69 @@ async def test_public_invoice_pdf_is_rate_limited(client: AsyncClient, monkeypat
 
     assert codes[0] == 404
     assert 429 in codes
+
+
+# ---------------------------------------------------------------------------
+# Payment instructions: each invoice stores its own text
+# ---------------------------------------------------------------------------
+
+_TILL_DEFAULT = "M-Pesa Till: 98765\nUse reference: {reference}"
+
+
+async def _set_till(client, headers, till="98765"):
+    resp = await client.put("/api/organization", json={"payment_till": till}, headers=headers)
+    assert resp.status_code == 200, resp.text
+
+
+async def _new_invoice(client, headers, client_id, **extra):
+    resp = await client.post("/api/invoices", json={"client_id": client_id, "items": _ITEMS, **extra}, headers=headers)
+    return resp
+
+
+async def test_new_invoice_snapshots_org_default(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    await _set_till(client, auth_headers)
+    resp = await _new_invoice(client, auth_headers, sample_client_id)
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["data"]["payment_instructions"] == _TILL_DEFAULT
+
+
+async def test_changing_default_later_does_not_rewrite_invoice(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    await _set_till(client, auth_headers, "98765")
+    inv_id = (await _new_invoice(client, auth_headers, sample_client_id)).json()["data"]["id"]
+    await _set_till(client, auth_headers, "11111")
+    got = (await client.get(f"/api/invoices/{inv_id}", headers=auth_headers)).json()["data"]
+    assert got["payment_instructions"] == _TILL_DEFAULT
+
+
+async def test_invoice_override_is_stored(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    await _set_till(client, auth_headers)
+    resp = await _new_invoice(client, auth_headers, sample_client_id, payment_instructions="Pay cash on site")
+    assert resp.json()["data"]["payment_instructions"] == "Pay cash on site"
+
+
+async def test_blank_override_means_builtin_wording(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    await _set_till(client, auth_headers)
+    resp = await _new_invoice(client, auth_headers, sample_client_id, payment_instructions="   ")
+    assert resp.status_code == 201, resp.text
+    assert resp.json()["data"]["payment_instructions"] is None
+
+
+async def test_override_over_1000_chars_is_rejected(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    resp = await _new_invoice(client, auth_headers, sample_client_id, payment_instructions="x" * 1001)
+    assert resp.status_code == 422
+
+
+async def test_converted_invoice_gets_org_default(client: AsyncClient, auth_headers: dict, sample_client_id: str):
+    await _set_till(client, auth_headers)
+    inv_id = await _setup_invoice(client, auth_headers, sample_client_id)
+    got = (await client.get(f"/api/invoices/{inv_id}", headers=auth_headers)).json()["data"]
+    assert got["payment_instructions"] == _TILL_DEFAULT
+
+
+async def test_org_without_default_leaves_invoice_text_empty(
+    client: AsyncClient, auth_headers: dict, sample_client_id: str
+):
+    resp = await _new_invoice(client, auth_headers, sample_client_id)
+    assert resp.json()["data"]["payment_instructions"] is None

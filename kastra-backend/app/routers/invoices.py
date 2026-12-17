@@ -31,6 +31,7 @@ from app.services.email_service import send_invoice_email
 from app.services.etims_service import submit_to_kra
 from app.services.mpesa_service import initiate_stk_push
 from app.services.pdf_service import generate_pdf
+from app.utils.payment_instructions import compose_default, normalize as normalize_payment_text
 from app.services.sms_service import sms_invoice_sent
 from app.utils.doc_links import public_invoice_url
 from app.utils.id_generator import next_id
@@ -162,12 +163,19 @@ async def create_invoice(
 
     totals = calculate_totals(payload.items, payload.charges, payload.discount_pct, payload.wht_pct)
 
+    # No text sent: start from the organization's default. Text sent: keep it (blank = built-in wording).
+    payment_instructions = (
+        compose_default(org) if payload.payment_instructions is None
+        else normalize_payment_text(payload.payment_instructions)
+    )
+
     inv_id = await next_id(db, "invoice", current_user.organization_id)
     invoice = Invoice(
         id=inv_id,
         organization_id=current_user.organization_id,
         client_id=payload.client_id,
         lpo_number=payload.lpo_number,
+        payment_instructions=payment_instructions,
         invoice_date=payload.invoice_date,
         discount_pct=payload.discount_pct,
         wht_pct=payload.wht_pct,

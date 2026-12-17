@@ -29,6 +29,7 @@ from app.services.audit_service import log_for_user
 from app.services.email_service import send_quotation_email
 from app.services.pdf_service import generate_pdf
 from app.utils.id_generator import next_id
+from app.utils.payment_instructions import compose_default
 from app.utils.plan_limits import get_limits
 from app.utils.totals import calculate_totals
 
@@ -462,6 +463,7 @@ async def convert_to_invoice(
         quotation_id=quotation_id,
         client_id=qt.client_id,
         lpo_number=payload.lpo_number,
+        payment_instructions=compose_default(current_user.organization),
         discount_pct=qt.discount_pct,
         wht_pct=qt.wht_pct,
         currency=qt.currency,

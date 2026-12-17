@@ -22,6 +22,7 @@ from app.services.email_service import (
 from app.utils.plan_limits import PLAN_PRICES_KES
 from app.services.sms_service import sms_due_soon, sms_overdue_reminder
 from app.utils.id_generator import next_id
+from app.utils.payment_instructions import compose_default
 
 logger = logging.getLogger(__name__)
 
@@ -262,6 +263,7 @@ async def _fire_recurring_invoices():
                         id=inv_id,
                         organization_id=rec.organization_id,
                         client_id=rec.client_id,
+                        payment_instructions=compose_default(rec.organization),
                         subtotal=subtotal,
                         vat_amount=vat,
                         grand_total=grand_total,
